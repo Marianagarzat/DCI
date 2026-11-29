@@ -24,6 +24,8 @@ type Casa = {
   bathrooms: number | null
   parking: number | null
   area_m2: number | null
+  map_lat: number | null
+  map_lng: number | null
 }
 
 const filtrosIniciales = {
@@ -42,6 +44,15 @@ function tieneReduccion(casa: Casa): boolean {
 
 function moneda(valor: number) {
   return valor.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })
+}
+
+// Google Maps URLs: no requieren una clave ni una cuenta de facturacion.
+function enlaceMapa(casa: Casa): string | null {
+  const lat = casa.map_lat
+  const lng = casa.map_lng
+  if (lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng) ||
+      lat < -90 || lat > 90 || lng < -180 || lng > 180) return null
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`
 }
 
 function Catalogo() {
@@ -86,7 +97,7 @@ function Catalogo() {
     setAbierta(null)
     try {
       const columnas = `id, title, description, price, city, zone, type, operation,
-          bedrooms, bathrooms, parking, area_m2, featured, old_price`
+          bedrooms, bathrooms, parking, area_m2, featured, old_price, map_lat, map_lng`
       let consulta = supabase
         .from('properties')
         .select(columnas)
@@ -170,6 +181,7 @@ function Catalogo() {
   function renderCasas(lista: Casa[], grupo: string) {
     return lista.map(casa => {
       const clave = `${grupo}:${casa.id}`
+      const mapa = enlaceMapa(casa)
       const anterior = casa.old_price
       const rebaja = anterior !== null && tieneReduccion(casa)
       const ahorro = rebaja ? anterior - casa.price : 0
@@ -206,6 +218,20 @@ function Catalogo() {
                   <p>Estacionamientos: {casa.parking ?? 'No especificado'} · Superficie: {casa.area_m2 !== null ? `${casa.area_m2} m²` : 'No especificada'}</p>
                   <h3>Descripción</h3><p className="dci-public-description">{casa.description || 'Esta propiedad aún no tiene descripción.'}</p>
                   <h3>Fotografías</h3><GaleriaFotos propiedadId={casa.id} />
+                  {mapa && (
+                    <section className="dci-public-map" aria-label="Ubicación publicada">
+                      <h3>Ubicación de la propiedad</h3>
+                      <p>{[casa.zone, casa.city].filter(Boolean).join(' · ') || 'Ubicación publicada por DCI'}</p>
+                      <p>La ubicación puede ser aproximada. Confirma el domicilio con tu asesor.</p>
+                      <a className="dci-public-map-link" href={mapa} target="_blank" rel="noopener noreferrer">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+                          <circle cx="12" cy="10" r="2.5" />
+                        </svg>
+                        Ver ubicación en Google Maps ↗
+                      </a>
+                    </section>
+                  )}
                   <AsesorPublico key={casa.id} propiedadId={casa.id} titulo={casa.title} />
                   <div className="dci-public-contact"><FormularioContacto key={casa.id} propiedadId={casa.id} /></div>
                 </section>}
