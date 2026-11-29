@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import './PanelProspectos.css'
 
 type Estado = 'new' | 'contacted' | 'qualified' | 'closed'
 
@@ -222,30 +223,49 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
   }
 
   return (
-    <section>
+    <section className="dci-crm">
+      <header className="dci-crm-header">
+        <div>
+          <span className="dci-crm-eyebrow">DCI / CRM</span>
       <h2>{esAdmin ? 'Prospectos' : 'Mis prospectos'}</h2>
       <p>
         {esAdmin
           ? 'Personas interesadas en las propiedades de DCI.'
           : 'Contactos que tienes asignados para darles seguimiento.'}
       </p>
+        </div>
 
       <button
+        className="dci-crm-refresh"
         type="button"
         onClick={() => void cargar()}
         disabled={cargando || actualizando !== null || guardandoNotas !== null || asignando !== null}
       >
         {cargando ? 'Cargando...' : 'Actualizar prospectos'}
       </button>
+      </header>
 
-      {error && <p role="alert" style={{ color: 'crimson' }}>{error}</p>}
-      {mensaje && <p role="status">{mensaje}</p>}
+      {error && <p role="alert" className="dci-crm-alert">{error}</p>}
+      {mensaje && <p role="status" className="dci-crm-success">{mensaje}</p>}
       {cargando && <p>Cargando prospectos...</p>}
 
       {!cargando && !error && prospectos.length === 0 && (
         <p>No hay prospectos para mostrar.</p>
       )}
 
+      {!cargando && prospectos.length > 0 && (
+        <div className="dci-crm-metrics" aria-label="Estados de los prospectos cargados">
+          {estados.map((estado) => (
+            <div className="dci-crm-metric" key={estado.valor}>
+              <span>{estado.nombre}</span>
+              <strong>{prospectos.filter((p) => p.status === estado.valor).length}</strong>
+            </div>
+          ))}
+          <small>Resumen de los últimos {prospectos.length} prospectos visibles (máximo 50).</small>
+        </div>
+      )}
+
+      <div className="dci-crm-grid">
       {!cargando && prospectos.map((p) => {
         const propiedad = Array.isArray(p.properties)
           ? p.properties[0]?.title
@@ -254,16 +274,16 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
         return (
           <article
             key={p.id}
-            style={{
-              border: '1px solid #ddd',
-              borderRadius: '10px',
-              padding: '16px',
-              marginTop: '16px'
-            }}
+            className="dci-crm-contact"
           >
-            <h3>{p.name}</h3>
+            <div className="dci-crm-contact-header">
+              <h3>{p.name}</h3>
+              <span className={`dci-crm-status dci-crm-status-${p.status}`}>
+                {estados.find((estado) => estado.valor === p.status)?.nombre ?? p.status}
+              </span>
+            </div>
 
-            <div>
+            <div className="dci-crm-field">
               <label htmlFor={`estado-${p.id}`}>
                 <strong>Estado: </strong>
               </label>
@@ -284,12 +304,14 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
               {actualizando === p.id && <span> Guardando...</span>}
             </div>
 
+            <div className="dci-crm-details">
             <p><strong>Propiedad:</strong> {propiedad ?? 'Sin información'}</p>
             <p><strong>Correo:</strong> {p.email ?? 'No proporcionado'}</p>
             <p><strong>Teléfono:</strong> {p.phone ?? 'No proporcionado'}</p>
             <p><strong>Mensaje:</strong> {p.message ?? 'Sin mensaje'}</p>
+            </div>
             {esAdmin && (
-              <div style={{ marginTop: '16px' }}>
+              <div className="dci-crm-field dci-crm-assignment">
                 <label htmlFor={`asesor-lead-${p.id}`}>
                   <strong>Asesor responsable</strong>
                 </label>
@@ -333,7 +355,7 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
               </div>
             )}
 
-            <div style={{ marginTop: '16px' }}>
+            <div className="dci-crm-field dci-crm-notes">
               <label htmlFor={`notas-${p.id}`}>
                 <strong>Notas de seguimiento</strong>
               </label>
@@ -351,7 +373,6 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
                 rows={3}
                 maxLength={2000}
                 disabled={guardandoNotas !== null || actualizando !== null || asignando !== null}
-                style={{ width: '100%', maxWidth: '520px', boxSizing: 'border-box' }}
               />
               <br />
               <small>{(borradores[p.id] ?? '').length}/2000 caracteres</small>
@@ -370,12 +391,13 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
               </button>
             </div>
 
-            <small>
+            <small className="dci-crm-date">
               Recibido: {new Date(p.created_at).toLocaleString('es-MX')}
             </small>
           </article>
         )
       })}
+      </div>
     </section>
   )
 }
