@@ -1,8 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import './PanelProspectos.css'
 
 type Estado = 'new' | 'contacted' | 'qualified' | 'closed'
+
+const origenes = {
+  website: 'Página web', whatsapp: 'WhatsApp', phone: 'Llamada telefónica',
+  instagram: 'Instagram', facebook: 'Facebook', referral: 'Referido',
+  in_person: 'En persona', other: 'Otro'
+} as const
+
+type Origen = keyof typeof origenes
 
 type Propiedad = {
   title: string
@@ -20,6 +28,7 @@ type Prospecto = {
   phone: string | null
   message: string | null
   status: Estado
+  source: Origen
   notes: string | null
   agent_id: string | null
   created_at: string
@@ -48,6 +57,9 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
   const [borradores, setBorradores] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState('')
+  const [mostrarNuevo, setMostrarNuevo] = useState(false)
+  const ocupado = cargando || actualizando !== null || guardandoNotas !== null || asignando !== null
+  const pendientes = prospectos.some(p => (borradores[p.id] ?? '').trim() !== (p.notes ?? '') || (elegidos[p.id] ?? '') !== (p.agent_id ?? ''))
 
   async function cargar() {
     setCargando(true)
@@ -63,6 +75,7 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
         phone,
         message,
         status,
+        source,
         notes,
         agent_id,
         created_at,
@@ -235,25 +248,38 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
       </p>
         </div>
 
+      <div className="dci-crm-actions">
+      <button type="button" disabled={ocupado || mostrarNuevo} onClick={() => {
+        if (pendientes && !window.confirm('Hay notas o asignaciones sin guardar. ¿Continuar?')) return
+        setMostrarNuevo(true)
+        setMensaje('')
+      }}>+ Nuevo prospecto</button>
       <button
         className="dci-crm-refresh"
         type="button"
         onClick={() => void cargar()}
-        disabled={cargando || actualizando !== null || guardandoNotas !== null || asignando !== null}
+        disabled={ocupado || mostrarNuevo}
       >
         {cargando ? 'Cargando...' : 'Actualizar prospectos'}
       </button>
+      </div>
       </header>
+
+      {mostrarNuevo && <NuevoProspecto esAdmin={esAdmin} onCancelar={() => setMostrarNuevo(false)} onCreado={async () => {
+        setMostrarNuevo(false)
+        await cargar()
+        setMensaje('Prospecto registrado correctamente.')
+      }} />}
 
       {error && <p role="alert" className="dci-crm-alert">{error}</p>}
       {mensaje && <p role="status" className="dci-crm-success">{mensaje}</p>}
       {cargando && <p>Cargando prospectos...</p>}
 
-      {!cargando && !error && prospectos.length === 0 && (
+      {!mostrarNuevo && !cargando && !error && prospectos.length === 0 && (
         <p>No hay prospectos para mostrar.</p>
       )}
 
-      {!cargando && prospectos.length > 0 && (
+      {!mostrarNuevo && !cargando && prospectos.length > 0 && (
         <div className="dci-crm-metrics" aria-label="Estados de los prospectos cargados">
           {estados.map((estado) => (
             <div className="dci-crm-metric" key={estado.valor}>
@@ -266,7 +292,7 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
       )}
 
       <div className="dci-crm-grid">
-      {!cargando && prospectos.map((p) => {
+      {!mostrarNuevo && !cargando && prospectos.map((p) => {
         const propiedad = Array.isArray(p.properties)
           ? p.properties[0]?.title
           : p.properties?.title
@@ -305,7 +331,8 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
             </div>
 
             <div className="dci-crm-details">
-            <p><strong>Propiedad:</strong> {propiedad ?? 'Sin información'}</p>
+            <p><strong>Propiedad:</strong> {propiedad ?? 'Sin propiedad visible'}</p>
+            <p><strong>Origen:</strong> {origenes[p.source] ?? p.source}</p>
             <p><strong>Correo:</strong> {p.email ?? 'No proporcionado'}</p>
             <p><strong>Teléfono:</strong> {p.phone ?? 'No proporcionado'}</p>
             <p><strong>Mensaje:</strong> {p.message ?? 'Sin mensaje'}</p>
@@ -399,5 +426,131 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
       })}
       </div>
     </section>
+  )
+}
+
+
+type NuevoProps = {
+  esAdmin: boolean
+  onCancelar: () => void
+  onCreado: () => Promise<void>
+}
+
+function NuevoProspecto({ esAdmin, onCancelar, onCreado }: NuevoProps) {
+  const [nombre, setNombre] = useState('')
+  const [correo, setCorreo] = useState('')
+  const [telefono, setTelefono] = useState('')
+  const [origen, setOrigen] = useState<Exclude<Origen, 'website'>>('whatsapp')
+  const [propiedad, setPropiedad] = useState('')
+  const [asesor, setAsesor] = useState('')
+  const [notas, setNotas] = useState('')
+  const [propiedades, setPropiedades] = useState<{ id: string; title: string }[]>([])
+  const [agentes, setAgentes] = useState<Asesor[]>([])
+  const [cargando, setCargando] = useState(true)
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+  const [errorOpciones, setErrorOpciones] = useState('')
+  const bloqueo = useRef(false)
+
+  useEffect(() => {
+    let vigente = true
+    async function cargarOpciones() {
+      try {
+        const { data: sesion, error: errorSesion } = await supabase.auth.getUser()
+        if (errorSesion || !sesion.user) throw new Error('Inicia sesión nuevamente.')
+
+        let consulta = supabase.from('properties').select('id, title')
+        // El catálogo público también es visible para asesores; aquí solo
+        // ofrecemos sus inmuebles asignados, tal como exige la función SQL.
+        if (!esAdmin) consulta = consulta.eq('agent_id', sesion.user.id)
+        const { data, error: errorCasas } = await consulta.order('title').limit(100)
+        if (!vigente) return
+        if (errorCasas) setErrorOpciones('No se pudieron cargar las propiedades. Puedes registrar sin propiedad.')
+        else setPropiedades(data ?? [])
+
+        if (esAdmin) {
+          const { data: lista, error: errorAgentes } = await supabase.from('profiles')
+            .select('id, name').eq('role', 'agent').eq('active', true).order('name')
+          if (!vigente) return
+          if (errorAgentes) setErrorOpciones(prev => [prev, 'No se pudieron cargar los asesores. Puedes registrar sin asignar.'].filter(Boolean).join(' '))
+          else setAgentes(lista ?? [])
+        }
+      } catch (err) {
+        if (vigente) setErrorOpciones(err instanceof Error ? err.message : 'No se pudieron cargar las opciones.')
+      } finally {
+        if (vigente) setCargando(false)
+      }
+    }
+    void cargarOpciones()
+    return () => { vigente = false }
+  }, [esAdmin])
+
+  async function guardar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (bloqueo.current || cargando) return
+    setError('')
+    if (nombre.trim().length < 2 || (!correo.trim() && !telefono.trim())) {
+      setError('Ingresa el nombre y al menos un correo o teléfono.')
+      return
+    }
+    if (telefono.trim() && !/^\d{8,15}$/.test(telefono.replace(/[^0-9]/g, ''))) {
+      setError('El teléfono debe contener entre 8 y 15 dígitos.')
+      return
+    }
+    bloqueo.current = true
+    setGuardando(true)
+    try {
+      const { data, error: errorGuardar } = await supabase.rpc('dci_create_manual_lead', {
+        p_name: nombre.trim(),
+        p_email: correo.trim() || null,
+        p_phone: telefono.trim() || null,
+        p_source: origen,
+        p_property_id: propiedad || null,
+        p_agent_id: esAdmin ? asesor || null : null,
+        p_notes: notas.trim()
+      })
+      if (errorGuardar) throw new Error(errorGuardar.message)
+      if (typeof data !== 'string' || !data) throw new Error('No se pudo confirmar el registro. Revisa la lista antes de volver a intentarlo.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error de conexión. Revisa la lista antes de volver a intentarlo.')
+      bloqueo.current = false
+      setGuardando(false)
+      return
+    }
+    // El servidor confirmó el registro; cerrar el formulario y actualizar la lista.
+    await onCreado()
+  }
+
+  return (
+    <form className="dci-crm-new" onSubmit={guardar}>
+      <h3>Nuevo prospecto</h3>
+      <p>Registra un contacto recibido fuera de la página web.</p>
+      {errorOpciones && <p role="status" className="dci-crm-alert">{errorOpciones}</p>}
+      {error && <p role="alert" className="dci-crm-alert">{error}</p>}
+      <fieldset disabled={guardando}>
+        <div className="dci-crm-new-fields">
+          <label>Nombre completo<input required minLength={2} maxLength={100} value={nombre} onChange={e => setNombre(e.target.value)} autoComplete="off" /></label>
+          <label>Correo electrónico<input type="email" maxLength={254} value={correo} onChange={e => setCorreo(e.target.value)} /></label>
+          <label>Teléfono<input type="tel" maxLength={30} value={telefono} onChange={e => setTelefono(e.target.value)} /></label>
+          <label>Origen del contacto<select value={origen} onChange={e => setOrigen(e.target.value as Exclude<Origen, 'website'>)}>
+            {Object.entries(origenes).filter(([valor]) => valor !== 'website').map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}
+          </select></label>
+          <label>Propiedad de interés (opcional)<select value={propiedad} disabled={cargando} onChange={e => setPropiedad(e.target.value)}>
+            <option value="">Sin propiedad específica</option>
+            {propiedades.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
+          </select><small>Hasta 100 propiedades {esAdmin ? 'del inventario' : 'asignadas a ti'}.</small></label>
+          {esAdmin ? <label>Asesor responsable<select value={asesor} disabled={cargando} onChange={e => setAsesor(e.target.value)}>
+            <option value="">Sin asignar</option>
+            {agentes.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select></label> : <p>El prospecto se asignará automáticamente a tu cuenta.</p>}
+          <label className="dci-crm-new-wide">Notas iniciales<textarea rows={3} maxLength={2000} value={notas} onChange={e => setNotas(e.target.value)} /><small>{notas.length}/2000 caracteres</small></label>
+        </div>
+        <p>Ingresa al menos un medio de contacto. Registra únicamente datos que estés autorizado a utilizar.</p>
+        <div className="dci-crm-actions">
+          <button type="submit" disabled={cargando || guardando}>{guardando ? 'Registrando...' : 'Registrar prospecto'}</button>
+          <button type="button" className="dci-crm-refresh" disabled={guardando} onClick={onCancelar}>Cancelar</button>
+        </div>
+      </fieldset>
+    </form>
   )
 }
