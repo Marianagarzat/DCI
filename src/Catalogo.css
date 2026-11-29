@@ -101,3 +101,12 @@ body:has(.dci-catalogo) { margin: 0; display: block; background: #f5f7fa; }
 .dci-catalogo .dci-public-agent .dci-public-whatsapp { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; background: #176b45; color: #fff; border-radius: 8px; padding: 11px 16px; text-decoration: none; font-size: 14px; font-weight: 650; }
 .dci-catalogo .dci-public-agent .dci-public-whatsapp:hover { background: #115437; }
 @media(max-width:560px) { .dci-public-agent .dci-public-whatsapp { width: 100%; } }
+
+/* Ubicacion publica: enlace externo a Google Maps */
+.dci-public-map { max-width: 660px; margin-top: 24px; padding: clamp(16px,3vw,24px); background: #f5f7fa; border: 1px solid #dbe2ec; border-radius: 12px; }
+.dci-catalogo .dci-public-map h3 { color: #14243a; margin: 0 0 10px; }
+.dci-public-map p { font-size: 14px; }
+.dci-catalogo .dci-public-map-link { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; margin-top: 12px; padding: 11px 16px; color: #fff; background: #24466b; border-radius: 8px; font-size: 14px; font-weight: 650; text-decoration: none; text-align: center; }
+.dci-catalogo .dci-public-map-link:hover { background: #173453; }
+.dci-public-map-link svg { flex-shrink: 0; }
+@media (max-width:560px) { .dci-public-map-link { width: 100%; } }
