@@ -57,3 +57,16 @@
   .dci-crm-contact { padding: 14px; }
   .dci-crm-header button { width: 100%; }
 }
+
+/* Registro manual de prospectos */
+.dci-crm-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.dci-crm-new { background: #fff; border: 1px solid #dbe2ec; padding: clamp(14px, 3vw, 24px); border-radius: 14px; margin-bottom: 24px; }
+.dci-crm-new h3 { color: #14243a; margin: 0 0 8px; }
+.dci-crm-new p, .dci-crm-new small { color: #52637b; font-size: 13px; }
+.dci-crm-new fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+.dci-crm-new-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+.dci-crm-new-fields label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: #34445a; min-width: 0; }
+.dci-crm-new input { background: white; color: #14243a; border: 1px solid #b9c6d7; border-radius: 8px; font: inherit; font-size: 14px; padding: 10px 12px; width: 100%; }
+.dci-crm-new-wide { grid-column: 1 / -1; }
+.dci-crm-new small { font-weight: 400; }
+.dci-crm-new input:focus-visible { outline: 3px solid #6090c9; outline-offset: 2px; }
