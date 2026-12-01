@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import PanelProspectos from './PanelProspectos'
 import './PanelAdmin.css'
+import './GestionPropiedades.css'
+import VentanaPropiedad from './VentanaPropiedad'
 
 type Casa = {
   id: string
@@ -23,6 +25,8 @@ function PanelAsesor({ uid }: { uid: string }) {
   const [seccion, setSeccion] = useState<'propiedades' | 'prospectos'>('propiedades')
   const [casas, setCasas] = useState<Casa[]>([])
   const [editando, setEditando] = useState<string | null>(null)
+  const [busqueda, setBusqueda] = useState('')
+  const [filtro, setFiltro] = useState('todos')
 
   const [titulo, setTitulo] = useState('')
   const [precio, setPrecio] = useState('')
@@ -221,14 +225,27 @@ function PanelAsesor({ uid }: { uid: string }) {
 
           {msg && <p role="status">{msg}</p>}
 
-          {casas.map((casa) => (
-            <article
-              key={casa.id}
-              className="dci-admin-property-card"
-            >
-              {editando === casa.id ? (
-                <form className="dci-admin-property-form" onSubmit={(e) => guardar(e, casa.id)}>
-                  <h3>Editar propiedad</h3>
+          <div className="dci-inventory-counts">
+            <div><span>Asignadas</span><strong>{casas.length}</strong></div>
+            <div><span>Publicadas</span><strong>{casas.filter(c => c.published).length}</strong></div>
+            <div><span>Borradores</span><strong>{casas.filter(c => !c.published).length}</strong></div>
+          </div>
+          <div className="dci-list-toolbar"><h3>Mis propiedades</h3><input aria-label="Buscar propiedad" placeholder="Buscar por nombre o zona" value={busqueda} onChange={e => setBusqueda(e.target.value)} /><select aria-label="Filtrar publicación" value={filtro} onChange={e => setFiltro(e.target.value)}><option value="todos">Todas</option><option value="publicadas">Publicadas</option><option value="borradores">Borradores</option></select></div>
+          <div className="dci-compact-list dci-agent-list">
+          <div className="dci-compact-row dci-compact-head"><span>Propiedad</span><span>Precio</span><span>Publicación</span><span>Acciones</span></div>
+          {casas.filter(c => [c.title,c.city,c.zone].filter(Boolean).join(' ').toLowerCase().includes(busqueda.toLowerCase()) && (filtro === 'todos' || (filtro === 'publicadas' && c.published) || (filtro === 'borradores' && !c.published))).map(casa => (
+            <article key={casa.id} className="dci-compact-item"><div className="dci-compact-row">
+              <div><strong>{casa.title}</strong><small>{[casa.city,casa.zone].filter(Boolean).join(', ')}</small></div>
+              <span>{casa.price.toLocaleString('es-MX',{style:'currency',currency:'MXN'})}</span>
+              <div><span className="dci-state">{casa.published ? 'Publicada' : 'Borrador'}</span><small>{({available:'Disponible',reserved:'Reservada',sold:'Vendida',rented:'Rentada'} as Record<string,string>)[casa.status] ?? casa.status}</small></div>
+              <button type="button" onClick={() => editar(casa)}>Editar</button>
+            </div></article>
+          ))}
+          </div>
+          {casas.filter(c => c.id === editando).map(casa => <VentanaPropiedad key={casa.id} titulo={casa.title} cerrar={() => setEditando(null)} bloqueado={guardando}>
+            {msg && <p role="status">{msg}</p>}
+                <form className="dci-admin-property-form dci-property-edit-grid" onSubmit={(e) => guardar(e, casa.id)}>
+                  
 
                   <div>
                     <label htmlFor="titulo">Título</label>
@@ -253,7 +270,7 @@ function PanelAsesor({ uid }: { uid: string }) {
                     />
                   </div>
 
-                  <div>
+                  <div className="dci-property-wide">
                     <label htmlFor="descripcion">Descripción</label>
                     <textarea
                       id="descripcion"
@@ -345,40 +362,7 @@ function PanelAsesor({ uid }: { uid: string }) {
                     Cancelar
                   </button>
                 </form>
-              ) : (
-                <>
-                  <h3>{casa.title}</h3>
-
-                  <p>{casa.city} - {casa.zone}</p>
-
-                  {casa.description && (
-                    <p>{casa.description}</p>
-                  )}
-
-                  <p>
-                    {casa.price.toLocaleString('es-MX', {
-                      style: 'currency',
-                      currency: 'MXN'
-                    })}
-                  </p>
-
-                  <p>Habitaciones: {casa.bedrooms ?? 'No especificado'}</p>
-                  <p>Baños: {casa.bathrooms ?? 'No especificado'}</p>
-                  <p>Estacionamientos: {casa.parking ?? 'No especificado'}</p>
-                  <p>Superficie: {casa.area_m2 ?? 'No especificada'} m²</p>
-
-                  <p>Estado: {casa.status}</p>
-                  <p>
-                    {casa.published ? 'Publicada' : 'No publicada'}
-                  </p>
-
-                  <button type="button" onClick={() => editar(casa)}>
-                    Editar propiedad
-                  </button>
-                </>
-              )}
-            </article>
-          ))}
+          </VentanaPropiedad>)}
         </div>
 
         <div hidden={seccion !== 'prospectos'}>

@@ -1,0 +1,22 @@
+/* Gestion de inmuebles: aislada del catalogo publico y del CRM. */
+.dci-admin .dci-property-dialog { width:min(1000px,calc(100% - 32px)); max-height:90dvh; margin:auto; padding:0; overflow:auto; border:1px solid #ddd; border-radius:12px; color:#171717; background:#fff; box-shadow:0 20px 80px #0004; font:inherit; }
+.dci-property-dialog::backdrop { background:#0008; }
+.dci-property-dialog-head { position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px 24px; background:#fff; border-bottom:1px solid #ddd; }
+.dci-property-dialog-head h2 { margin:0; font-size:24px; overflow-wrap:anywhere; }
+.dci-property-dialog-body { padding:24px; min-width:0; }
+.dci-property-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:24px; padding:5px; background:#f1f1f1; border-radius:9px; }
+.dci-admin .dci-property-tabs button { flex:1 1 auto; border:0; background:transparent; color:#555; }
+.dci-admin .dci-property-tabs button[aria-pressed=true], .dci-admin .dci-property-tabs button:hover { background:#171717; color:white; }
+.dci-property-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.dci-property-options section { background:#fafafa; border:1px solid #ddd; border-radius:9px; padding:20px; }
+.dci-property-options h3 { margin:0 0 8px; }
+.dci-property-assignment { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.dci-property-assignment label { flex-basis:100%; }
+.dci-property-assignment select { flex:1 1 240px; }
+.dci-admin .dci-property-edit-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; border:0; padding:0; margin:0; }
+.dci-property-edit-grid > div { margin:0; }
+.dci-property-wide { grid-column:1/-1; }
+.dci-admin .dci-agent-list .dci-compact-row { grid-template-columns:minmax(180px,2fr) minmax(120px,1fr) minmax(120px,1fr) 110px; }
+.dci-agent-list .dci-compact-row button { justify-self:end; }
+@media(max-width:900px) { .dci-admin .dci-agent-list .dci-compact-row { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .dci-property-dialog-body,.dci-property-dialog-head { padding:16px; } .dci-property-options,.dci-admin .dci-property-edit-grid,.dci-admin .dci-agent-list .dci-compact-row { grid-template-columns:1fr; } }

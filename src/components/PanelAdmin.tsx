@@ -6,6 +6,8 @@ import VideoPropiedad from './VideoPropiedad'
 import PanelProspectos from './PanelProspectos'
 import PanelAsesores from './PanelAsesores'
 import './PanelAdmin.css'
+import './GestionPropiedades.css'
+import VentanaPropiedad from './VentanaPropiedad'
 
 type Casa = {
   id: string
@@ -32,6 +34,7 @@ function PanelAdmin() {
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState('todos')
   const [abierta, setAbierta] = useState<string | null>(null)
+  const [pestana, setPestana] = useState('publicacion')
   const [mostrar, setMostrar] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [precio, setPrecio] = useState('')
@@ -497,9 +500,15 @@ if (errorAgentes) {
 <span>{casa.price.toLocaleString('es-MX',{style:'currency',currency:'MXN'})}</span>
 <div><span className="dci-state">{casa.published ? 'Publicada' : 'Borrador'}</span><small>{({available:'Disponible',reserved:'Reservada',sold:'Vendida',rented:'Rentada'} as Record<string,string>)[casa.status] ?? casa.status}{casa.featured ? ' / Destacada' : ''}</small></div>
 <span>{asesores.find(a => a.id === casa.agent_id)?.name ?? (casa.agent_id ? 'Asignado' : 'Sin asignar')}</span>
-<button type="button" aria-expanded={abierta === casa.id} onClick={() => setAbierta(abierta === casa.id ? null : casa.id)}>{abierta === casa.id ? 'Cerrar' : 'Gestionar'}</button>
+<button type="button" aria-expanded={abierta === casa.id} onClick={() => { setAbierta(casa.id); setPestana('publicacion') }}>Gestionar</button>
 </div>
-{abierta === casa.id && <div className="dci-compact-details">
+{abierta === casa.id && <VentanaPropiedad titulo={casa.title} cerrar={() => setAbierta(null)} bloqueado={publicando !== null || destacando !== null || asignando !== null}>
+              <div className="dci-property-tabs" aria-label="Secciones de gestión">
+                {Object.entries({publicacion:'Publicación', asesor:'Asesor', ubicacion:'Ubicación', fotos:'Fotografías', video:'Video'}).map(([id, nombre]) => <button key={id} type="button" aria-pressed={pestana === id} onClick={() => setPestana(id)}>{nombre}</button>)}
+              </div>
+              {msg && <p role="status">{msg}</p>}
+              <div hidden={pestana !== 'publicacion'} className="dci-property-options">
+              <section><h3>Publicación</h3><p>{casa.published ? 'Visible en el catálogo' : 'Borrador'}</p>
               <button
                 type="button"
                 onClick={() => cambiarPublicacion(casa)}
@@ -512,7 +521,7 @@ if (errorAgentes) {
                     : 'Publicar propiedad'}
               </button>
 
-              <div style={{ marginTop: '12px' }}>
+              </section><section><h3>Destacada</h3>
                 <p>Destacada: {casa.featured ? 'Sí' : 'No'}</p>
                 <button
                   type="button"
@@ -529,9 +538,8 @@ if (errorAgentes) {
                 {!casa.published && casa.featured && (
                   <p>Esta propiedad no será visible mientras sea borrador.</p>
                 )}
-              </div>
-
-              <div style={{ marginTop: '12px' }}>
+              </section></div>
+              <div hidden={pestana !== 'asesor'} className="dci-property-assignment">
                 <label htmlFor={`asesor-${casa.id}`}>
                   Asesor responsable
                 </label>
@@ -566,10 +574,10 @@ if (errorAgentes) {
                 </button>
               </div>
 
-              <UbicacionPropiedad propiedadId={casa.id} />
-              <VideoPropiedad propiedadId={casa.id} />
-              <SubirFotos propiedadId={casa.id} />
-            </div>}
+              <div hidden={pestana !== 'ubicacion'}><UbicacionPropiedad propiedadId={casa.id} /></div>
+              <div hidden={pestana !== 'video'}><VideoPropiedad propiedadId={casa.id} /></div>
+              <div hidden={pestana !== 'fotos'}><SubirFotos propiedadId={casa.id} /></div>
+            </VentanaPropiedad>}
             </article>
           ))}
 </div>
