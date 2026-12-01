@@ -58,6 +58,7 @@ function enlaceMapa(casa: Casa): string | null {
 function Catalogo() {
   const [casas, setCasas] = useState<Casa[]>([])
   const [destacadas, setDestacadas] = useState<Casa[]>([])
+  const [diapositiva, setDiapositiva] = useState(0)
   const [rebajas, setRebajas] = useState<Casa[]>([])
   const [errorRebajas, setErrorRebajas] = useState(false)
   const [inicio, setInicio] = useState(true)
@@ -90,6 +91,7 @@ function Catalogo() {
     setLoading(true)
     setInicio(mostrarInicio)
     setDestacadas([])
+    setDiapositiva(0)
     setRebajas([])
     setErrorRebajas(false)
     setErrorDestacadas(false)
@@ -175,6 +177,12 @@ function Catalogo() {
   function limpiar() {
     setFiltros(filtrosIniciales)
     void cargar(filtrosIniciales, true)
+  }
+
+  function moverCarrusel(paso: number) {
+    if (destacadas.length < 2) return
+    setAbierta(prev => prev?.startsWith('destacadas:') ? null : prev)
+    setDiapositiva(prev => (prev + paso + destacadas.length) % destacadas.length)
   }
 
   // Reutilizar las tarjetas sin duplicar formularios abiertos.
@@ -288,7 +296,22 @@ function Catalogo() {
               <div><span className="dci-public-kicker">SELECCIÓN DCI</span><h2 id="titulo-destacadas">Propiedades destacadas</h2></div>
             </div>
             {errorDestacadas && <p className="dci-public-notice" role="status">No pudimos cargar las propiedades destacadas.</p>}
-            {destacadas.length > 0 && <div className="dci-public-grid">{renderCasas(destacadas, 'destacadas')}</div>}
+            {destacadas.length > 0 && (
+              <div className="dci-public-carousel" aria-roledescription="carrusel" aria-label="Selección de inmuebles destacados">
+                <div className="dci-public-carousel-toolbar">
+                  <p role="status" aria-live="polite" aria-atomic="true">
+                    Propiedad {diapositiva + 1} de {destacadas.length}
+                  </p>
+                  {destacadas.length > 1 && <div className="dci-public-carousel-controls">
+                    <button type="button" aria-label="Propiedad anterior" onClick={() => moverCarrusel(-1)}>←</button>
+                    <button type="button" aria-label="Siguiente propiedad" onClick={() => moverCarrusel(1)}>→</button>
+                  </div>}
+                </div>
+                <div className="dci-public-carousel-slide">
+                  {renderCasas(destacadas.slice(diapositiva, diapositiva + 1), 'destacadas')}
+                </div>
+              </div>
+            )}
           </section>
         )}
 

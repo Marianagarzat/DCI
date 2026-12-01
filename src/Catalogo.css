@@ -110,3 +110,20 @@ body:has(.dci-catalogo) { margin: 0; display: block; background: #f5f7fa; }
 .dci-catalogo .dci-public-map-link:hover { background: #173453; }
 .dci-public-map-link svg { flex-shrink: 0; }
 @media (max-width:560px) { .dci-public-map-link { width: 100%; } }
+
+
+/* Carrusel de inmuebles destacados: navegacion manual, sin temporizador. */
+.dci-public-carousel { min-width: 0; }
+.dci-public-carousel-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 12px; }
+.dci-public-carousel-toolbar p { color: #52637b; font-size: 13px; }
+.dci-public-carousel-controls { display: flex; gap: 8px; }
+.dci-public-carousel-controls button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; background: #fff; color: #24466b; border: 1px solid #b9c9dc; border-radius: 10px; font: inherit; font-size: 22px; cursor: pointer; }
+.dci-public-carousel-controls button:hover { background: #e9f0f8; }
+.dci-public-carousel-slide > .dci-public-card { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; }
+.dci-public-carousel-slide .dci-public-photo { align-self: stretch; aspect-ratio: 16 / 10; min-height: 0; }
+.dci-public-carousel-slide .dci-public-card-body { padding: clamp(18px, 3vw, 36px); }
+.dci-public-carousel-slide .dci-public-card-body h3 { font-size: clamp(22px, 3vw, 30px); }
+@media (max-width: 700px) {
+  .dci-public-carousel-slide > .dci-public-card { grid-template-columns: minmax(0, 1fr); }
+  .dci-public-carousel-slide .dci-public-photo { aspect-ratio: 16 / 10; }
+}
