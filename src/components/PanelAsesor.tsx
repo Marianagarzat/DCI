@@ -1,5 +1,5 @@
 
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import PanelProspectos from './PanelProspectos'
 import './PanelAdmin.css'
@@ -39,7 +39,7 @@ function PanelAsesor({ uid }: { uid: string }) {
   const [msg, setMsg] = useState('')
 
   // cargar las propiedades asignadas
-  async function cargar() {
+  const cargar = useCallback(async () => {
     setLoading(true)
     setMsg('')
 
@@ -66,7 +66,9 @@ function PanelAsesor({ uid }: { uid: string }) {
     }
 
     setLoading(false)
-  }
+  }, [uid])
+
+  useEffect(() => { void cargar() }, [cargar])
 
   // abrir el formulario con los datos actuales
   function editar(casa: Casa) {
@@ -182,15 +184,8 @@ function PanelAsesor({ uid }: { uid: string }) {
   return (
     <section className="dci-admin">
       <aside className="dci-admin-sidebar">
-        <div className="dci-admin-brand">
-          <span className="dci-admin-logo">DCI</span>
-          <div>
-            <strong>Distrito Center</strong>
-            <small>Inmuebles · Asesor</small>
-          </div>
-        </div>
+
         <nav aria-label="Secciones del panel">
-          <span className="dci-admin-nav-label">GESTIÓN</span>
           <button
             type="button"
             aria-pressed={seccion === 'propiedades'}
@@ -208,12 +203,11 @@ function PanelAsesor({ uid }: { uid: string }) {
             Mis prospectos
           </button>
         </nav>
-        <a className="dci-admin-catalogo" href="/">Ver catálogo público <span aria-hidden="true">↗</span></a>
+        <a className="dci-admin-catalogo" href="/">Ver sitio web <span aria-hidden="true">↗</span></a>
       </aside>
 
       <div className="dci-admin-main">
         <header className="dci-admin-header">
-          <span>DCI / ASESORES</span>
           <h2>{seccion === 'propiedades' ? 'Mis propiedades' : 'Mis prospectos'}</h2>
           <p>{seccion === 'propiedades'
             ? 'Consulta y edita los inmuebles que tienes asignados.'
@@ -222,7 +216,7 @@ function PanelAsesor({ uid }: { uid: string }) {
 
         <div className="dci-admin-inventory" hidden={seccion !== 'propiedades'}>
           <button type="button" onClick={cargar} disabled={loading}>
-            {loading ? 'Cargando...' : 'Cargar mis propiedades'}
+            {loading ? 'Cargando...' : 'Actualizar propiedades'}
           </button>
 
           {msg && <p role="status">{msg}</p>}

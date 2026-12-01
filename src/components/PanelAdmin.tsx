@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import SubirFotos from './SubirFotos'
 import UbicacionPropiedad from './UbicacionPropiedad'
@@ -29,6 +29,9 @@ function PanelAdmin() {
   const [casas, setCasas] = useState<Casa[]>([])
   const [asesores, setAsesores] = useState<Asesor[]>([])
 
+  const [busqueda, setBusqueda] = useState('')
+  const [filtro, setFiltro] = useState('todos')
+  const [abierta, setAbierta] = useState<string | null>(null)
   const [mostrar, setMostrar] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [precio, setPrecio] = useState('')
@@ -48,7 +51,7 @@ function PanelAdmin() {
   const [destacando, setDestacando] = useState<string | null>(null)
 
   // cargar el inventario
-  async function cargar() {
+  const cargar = useCallback(async () => {
     setLoading(true)
     setMsg('')
 
@@ -87,7 +90,9 @@ if (errorAgentes) {
 }
 
     setLoading(false)
-  }
+  }, [])
+
+  useEffect(() => { void cargar() }, [cargar])
 
   // abrir formulario y buscar asesores activos
   async function nuevo() {
@@ -284,15 +289,8 @@ if (errorAgentes) {
   return (
     <section className="dci-admin">
       <aside className="dci-admin-sidebar">
-        <div className="dci-admin-brand">
-          <span className="dci-admin-logo">DCI</span>
-          <div>
-            <strong>Distrito Center</strong>
-            <small>Inmuebles · Administración</small>
-          </div>
-        </div>
+
         <nav aria-label="Secciones del panel">
-          <span className="dci-admin-nav-label">GESTIÓN</span>
           <button
             type="button"
             aria-pressed={seccion === 'inventario'}
@@ -318,12 +316,11 @@ if (errorAgentes) {
             Asesores
           </button>
         </nav>
-        <a className="dci-admin-catalogo" href="/">Ver catálogo público <span aria-hidden="true">↗</span></a>
+        <a className="dci-admin-catalogo" href="/">Ver sitio web <span aria-hidden="true">↗</span></a>
       </aside>
 
       <div className="dci-admin-main">
         <header className="dci-admin-header">
-          <span>DCI / ADMINISTRACIÓN</span>
           <h2>{seccion === 'inventario' ? 'Inventario de propiedades' : seccion === 'prospectos' ? 'Gestión de prospectos' : 'Gestión de asesores'}</h2>
           <p>{seccion === 'inventario'
             ? 'Administra tus inmuebles, publicaciones y asesores responsables.'
@@ -339,7 +336,7 @@ if (errorAgentes) {
             onClick={cargar}
             disabled={loading || destacando !== null}
           >
-            {loading ? 'Cargando...' : 'Ver todas las propiedades'}
+            {loading ? 'Cargando...' : 'Actualizar inventario'}
           </button>
 
           <button
@@ -365,7 +362,7 @@ if (errorAgentes) {
                   id="nuevo-titulo"
                   value={titulo}
                   onChange={(e) => setTitulo(e.target.value)}
-                  placeholder="TEST - Casa en San Pedro"
+                  placeholder="Casa en San Pedro"
                   required
                 />
               </div>
@@ -481,31 +478,28 @@ if (errorAgentes) {
             </form>
           )}
 
-          <h3>Propiedades registradas</h3>
-
-          {casas.map((casa) => (
-            <article
-        
-              key={casa.id}
-              className="dci-admin-property-card"
-            >
-              <h3>{casa.title}</h3>
-
-              <p>{casa.city} - {casa.zone}</p>
-
-              <p>
-                {casa.price.toLocaleString('es-MX', {
-                  style: 'currency',
-                  currency: 'MXN'
-                })}
-              </p>
-
-              <p>Estado: {casa.status}</p>
-
-              <p>
-                Publicación: {casa.published ? 'Publicada' : 'Borrador'}
-              </p>
-
+          <div className="dci-inventory-counts" aria-label="Resumen de propiedades cargadas">
+<div><span>Registradas</span><strong>{casas.length}</strong></div>
+<div><span>Publicadas</span><strong>{casas.filter(c => c.published).length}</strong></div>
+<div><span>Destacadas</span><strong>{casas.filter(c => c.featured && c.published).length}</strong></div>
+</div>
+<div className="dci-list-toolbar">
+  <h3>Propiedades registradas</h3>
+  <input aria-label="Buscar propiedad" placeholder="Buscar por nombre o zona" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+  <select aria-label="Filtrar publicación" value={filtro} onChange={e => setFiltro(e.target.value)}><option value="todos">Todas</option><option value="publicadas">Publicadas</option><option value="borradores">Borradores</option><option value="destacadas">Destacadas</option></select>
+</div>
+<div className="dci-compact-list">
+<div className="dci-compact-row dci-compact-head"><span>Propiedad</span><span>Precio</span><span>Publicación</span><span>Asesor</span><span>Acciones</span></div>
+{casas.filter(c => [c.title,c.city,c.zone].filter(Boolean).join(' ').toLowerCase().includes(busqueda.toLowerCase()) && (filtro === 'todos' || (filtro === 'publicadas' && c.published) || (filtro === 'borradores' && !c.published) || (filtro === 'destacadas' && c.featured))).map(casa => (
+<article key={casa.id} className="dci-compact-item">
+<div className="dci-compact-row">
+<div><strong>{casa.title}</strong><small>{[casa.city,casa.zone].filter(Boolean).join(', ')}</small></div>
+<span>{casa.price.toLocaleString('es-MX',{style:'currency',currency:'MXN'})}</span>
+<div><span className="dci-state">{casa.published ? 'Publicada' : 'Borrador'}</span><small>{({available:'Disponible',reserved:'Reservada',sold:'Vendida',rented:'Rentada'} as Record<string,string>)[casa.status] ?? casa.status}{casa.featured ? ' / Destacada' : ''}</small></div>
+<span>{asesores.find(a => a.id === casa.agent_id)?.name ?? (casa.agent_id ? 'Asignado' : 'Sin asignar')}</span>
+<button type="button" aria-expanded={abierta === casa.id} onClick={() => setAbierta(abierta === casa.id ? null : casa.id)}>{abierta === casa.id ? 'Cerrar' : 'Gestionar'}</button>
+</div>
+{abierta === casa.id && <div className="dci-compact-details">
               <button
                 type="button"
                 onClick={() => cambiarPublicacion(casa)}
@@ -575,8 +569,10 @@ if (errorAgentes) {
               <UbicacionPropiedad propiedadId={casa.id} />
               <VideoPropiedad propiedadId={casa.id} />
               <SubirFotos propiedadId={casa.id} />
+            </div>}
             </article>
           ))}
+</div>
 
         </div>
 

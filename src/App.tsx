@@ -548,20 +548,18 @@ export default function App() {
     <main className="dci-portal">
       <header className="dci-portal-header">
         <a href="/" className="dci-portal-brand" aria-label="DCI, inicio">
-          <span className="dci-portal-logo">DCI</span>
-          <span><strong>Distrito Center</strong><small>INMUEBLES</small></span>
+          <img className="dci-portal-brand-image" src={logo} alt="Distrito Center Inmuebles" />
         </a>
         <a className="dci-portal-back" href="/catalogo">← Volver al catálogo</a>
       </header>
       <div className="dci-portal-content">
         <div className="dci-portal-intro">
-          <span>ACCESO PRIVADO</span>
-          <h1>Portal de administración</h1>
+          <h1>Acceso al portal</h1>
           <p>Gestiona tus propiedades y da seguimiento a tus clientes.</p>
         </div>
         <div className="dci-portal-auth"><Login /></div>
       </div>
-      <footer className="dci-portal-footer">DCI Distrito Center Inmuebles — Acceso para personal autorizado</footer>
+      <footer className="dci-portal-footer">Distrito Center Inmuebles</footer>
     </main>
   )
   if (ruta.startsWith('/propiedad/')) return <FichaPropiedad id={ruta.slice('/propiedad/'.length)} />
