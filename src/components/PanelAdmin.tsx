@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import SubirFotos from './SubirFotos'
 import UbicacionPropiedad from './UbicacionPropiedad'
+import VideoPropiedad from './VideoPropiedad'
 import PanelProspectos from './PanelProspectos'
 import PanelAsesores from './PanelAsesores'
 import './PanelAdmin.css'
@@ -572,6 +573,7 @@ if (errorAgentes) {
               </div>
 
               <UbicacionPropiedad propiedadId={casa.id} />
+              <VideoPropiedad propiedadId={casa.id} />
               <SubirFotos propiedadId={casa.id} />
             </article>
           ))}
