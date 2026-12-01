@@ -459,7 +459,10 @@ function Catalogo() {
         {inicio && !loading && casas.length > 6 && (
           <section className="dci-public-results dci-public-more">
             <div className="dci-public-results-heading">
-              <div><span className="dci-public-kicker">EXPLORA EL CATÁLOGO</span><h2>Más propiedades</h2></div>
+            <div>
+  <h2>Más propiedades</h2>
+  <p>Otras opciones disponibles dentro del catálogo de DCI.</p>
+</div>
               <span>{casas.length === 50 ? 'Mostrando hasta 50 propiedades en total; usa los filtros para afinar.' : `${casas.length - 6} más`}</span>
             </div>
             <div className="dci-public-grid">{renderCasas(casas.slice(6), 'mas')}</div>
