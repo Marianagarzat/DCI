@@ -274,38 +274,136 @@ function Catalogo() {
         </div>
       </header>
 
-      <section className="dci-public-hero">
-        <div className="dci-public-wrap">
-          <div className="dci-hero-copy">
-            <span className="dci-public-kicker">DISTRITO CENTER INMUEBLES <span aria-hidden="true">/</span> VENTA Y RENTA</span>
-            <h1>Tu próximo espacio.<br /><em>Tu próximo comienzo.</em></h1>
-            <p>Encuentra propiedades que se adapten a tu forma de vivir, invertir y crecer.</p>
-          </div>
-        <form id="buscar" className="dci-public-filter" onSubmit={buscar}>
-          <div className="dci-public-filter-heading">
-            <div><span className="dci-public-kicker">TU BÚSQUEDA</span><h2>Encuentra tu propiedad</h2></div>
-            <button type="button" className="dci-public-text-button" onClick={limpiar} disabled={loading}>Limpiar filtros</button>
-          </div>
-          <div className="dci-public-fields">
-            <div><label htmlFor="buscar-ciudad">Ciudad</label><input id="buscar-ciudad" value={filtros.ciudad} onChange={e => cambiar('ciudad', e.target.value)} placeholder="Ej. Monterrey" /></div>
-            <div><label htmlFor="buscar-zona">Zona o colonia</label><input id="buscar-zona" value={filtros.zona} onChange={e => cambiar('zona', e.target.value)} placeholder="Ej. Valle Oriente" /></div>
-            <div><label htmlFor="buscar-operacion">Operación</label><select id="buscar-operacion" value={filtros.operacion} onChange={e => cambiar('operacion', e.target.value)}><option value="">Venta y renta</option><option value="sale">Venta</option><option value="rent">Renta</option></select></div>
-            <div><label htmlFor="buscar-tipo">Tipo de inmueble</label><select id="buscar-tipo" value={filtros.tipo} onChange={e => cambiar('tipo', e.target.value)}><option value="">Todos los tipos</option>{Object.entries(tipos).map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}</select></div>
-            <div><label htmlFor="precio-min">Precio mínimo (MXN)</label><input id="precio-min" type="number" min="0" value={filtros.precioMin} onChange={e => cambiar('precioMin', e.target.value)} placeholder="Sin mínimo" /></div>
-            <div><label htmlFor="precio-max">Precio máximo (MXN)</label><input id="precio-max" type="number" min="1" value={filtros.precioMax} onChange={e => cambiar('precioMax', e.target.value)} placeholder="Sin máximo" /></div>
-            <div><label htmlFor="buscar-orden">Ordenar por</label><select id="buscar-orden" value={filtros.orden} onChange={e => cambiar('orden', e.target.value)}><option value="recientes">Más recientes</option><option value="menor">Menor precio</option><option value="mayor">Mayor precio</option></select></div>
-            <button className="dci-public-button" type="submit" disabled={loading}>{loading ? 'Buscando…' : 'Buscar propiedades'}</button>
-          </div>
-        </form>
-        </div>
-        <div className="dci-public-wrap dci-hero-note">Imagen arquitectónica ilustrativa</div>
-      </section>
+<section className="dci-public-hero">
+  <div className="dci-public-wrap dci-public-hero-inner">
+    <div className="dci-hero-copy">
+      <p className="dci-hero-label">Distrito Center Inmuebles</p>
+      <h1>Encuentra tu próxima propiedad</h1>
+      <p className="dci-hero-text">
+        Casas, departamentos, terrenos y espacios comerciales en venta y renta,
+        con atención personalizada y un catálogo claro.
+      </p>
+    </div>
 
+    <form id="buscar" className="dci-public-filter" onSubmit={buscar}>
+      <div className="dci-public-filter-heading">
+        <div>
+          <p className="dci-filter-mini">Busca por ciudad, zona, tipo y precio</p>
+          <h2>Encuentra tu propiedad</h2>
+        </div>
+
+        <button
+          type="button"
+          className="dci-public-text-button"
+          onClick={limpiar}
+          disabled={loading}
+        >
+          Limpiar filtros
+        </button>
+      </div>
+
+      <div className="dci-public-fields">
+        <div>
+          <label htmlFor="buscar-ciudad">Ciudad</label>
+          <input
+            id="buscar-ciudad"
+            value={filtros.ciudad}
+            onChange={(e) => cambiar('ciudad', e.target.value)}
+            placeholder="Ej. Monterrey"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="buscar-zona">Zona o colonia</label>
+          <input
+            id="buscar-zona"
+            value={filtros.zona}
+            onChange={(e) => cambiar('zona', e.target.value)}
+            placeholder="Ej. Valle Oriente"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="buscar-operacion">Operación</label>
+          <select
+            id="buscar-operacion"
+            value={filtros.operacion}
+            onChange={(e) => cambiar('operacion', e.target.value)}
+          >
+            <option value="">Venta y renta</option>
+            <option value="sale">Venta</option>
+            <option value="rent">Renta</option>
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="buscar-tipo">Tipo de inmueble</label>
+          <select
+            id="buscar-tipo"
+            value={filtros.tipo}
+            onChange={(e) => cambiar('tipo', e.target.value)}
+          >
+            <option value="">Todos los tipos</option>
+            {Object.entries(tipos).map(([valor, nombre]) => (
+              <option key={valor} value={valor}>
+                {nombre}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="precio-min">Precio mínimo (MXN)</label>
+          <input
+            id="precio-min"
+            type="number"
+            min="0"
+            value={filtros.precioMin}
+            onChange={(e) => cambiar('precioMin', e.target.value)}
+            placeholder="Sin mínimo"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="precio-max">Precio máximo (MXN)</label>
+          <input
+            id="precio-max"
+            type="number"
+            min="1"
+            value={filtros.precioMax}
+            onChange={(e) => cambiar('precioMax', e.target.value)}
+            placeholder="Sin máximo"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="buscar-orden">Ordenar por</label>
+          <select
+            id="buscar-orden"
+            value={filtros.orden}
+            onChange={(e) => cambiar('orden', e.target.value)}
+          >
+            <option value="recientes">Más recientes</option>
+            <option value="menor">Menor precio</option>
+            <option value="mayor">Mayor precio</option>
+          </select>
+        </div>
+
+        <button className="dci-public-button" type="submit" disabled={loading}>
+          {loading ? 'Buscando...' : 'Buscar propiedades'}
+        </button>
+      </div>
+    </form>
+  </div>
+</section>
       <div className="dci-public-wrap dci-public-body">
         {inicio && !loading && (destacadas.length > 0 || errorDestacadas) && (
           <section id="destacadas" className="dci-public-results dci-public-featured" aria-labelledby="titulo-destacadas">
             <div className="dci-public-results-heading">
-              <div><span className="dci-public-kicker">SELECCIÓN DCI</span><h2 id="titulo-destacadas">Propiedades destacadas</h2></div>
+            <div>
+  <h2 id="titulo-destacadas">Propiedades destacadas</h2>
+  <p>Una selección de inmuebles recomendados por DCI.</p>
+</div> 
             </div>
             {errorDestacadas && <p className="dci-public-notice" role="status">No pudimos cargar las propiedades destacadas.</p>}
             {destacadas.length > 0 && (
@@ -330,7 +428,10 @@ function Catalogo() {
         {inicio && !loading && (rebajas.length > 0 || errorRebajas) && (
           <section id="rebajas" className="dci-public-results dci-public-rebajas" aria-labelledby="titulo-rebajas">
             <div className="dci-public-results-heading">
-              <div><span className="dci-public-kicker">OPORTUNIDADES DCI</span><h2 id="titulo-rebajas">Bajaron de precio</h2></div>
+            <div>
+  <h2 id="titulo-rebajas">Bajó de precio</h2>
+  <p>Propiedades con reducción reciente de precio.</p>
+</div> 
             </div>
             {errorRebajas && <p className="dci-public-notice" role="status">No pudimos cargar las reducciones de precio.</p>}
             {rebajas.length > 0 && <div className="dci-public-grid">{renderCasas(rebajas, 'rebajas')}</div>}
@@ -339,7 +440,14 @@ function Catalogo() {
 
         <section id="propiedades" className="dci-public-results" aria-busy={loading}>
           <div className="dci-public-results-heading">
-            <div><span className="dci-public-kicker">CATÁLOGO DCI</span><h2>{inicio ? 'Lo más nuevo' : 'Propiedades disponibles'}</h2></div>
+           <div>
+  <h2>{inicio ? 'Últimas propiedades' : 'Propiedades disponibles'}</h2>
+  <p>
+    {inicio
+      ? 'Explora las publicaciones más recientes del catálogo.'
+      : 'Resultados según tu búsqueda.'}
+  </p>
+</div>
             {!loading && <span>{inicio ? `${Math.min(casas.length, 6)} recientes` : `${casas.length}${casas.length === 50 ? ' (límite de búsqueda)' : casas.length === 1 ? ' resultado' : ' resultados'}`}</span>}
           </div>
           {loading && <p className="dci-public-notice" role="status">Cargando propiedades…</p>}
