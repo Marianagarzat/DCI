@@ -1,162 +1,43 @@
 /* Portal privado: no afecta al sitio público. */
-body:has(.dci-portal) { margin:0; display:block; background:#f5f7fa; }
+body:has(.dci-portal) { margin:0; display:block; background:#f5f5f5; }
 #root:has(.dci-portal) { width:100%; max-width:none; padding:0; margin:0; text-align:left; }
-.dci-portal { min-height:100vh; display:flex; flex-direction:column; background:#f5f7fa; color:#14243a; color-scheme:light; font-family:Inter,system-ui,sans-serif; text-align:left; line-height:1.5; }
+.dci-portal { min-height:100vh; display:flex; flex-direction:column; background:#f5f5f5; color:#171717; color-scheme:light; font-family:Inter,system-ui,sans-serif; text-align:left; line-height:1.5; }
 .dci-portal,.dci-portal * { box-sizing:border-box; }
 .dci-portal-header { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; padding:20px clamp(20px,4vw,64px); background:white; border-bottom:1px solid #e0e5eb; }
 .dci-portal-brand { display:flex; align-items:center; text-decoration:none; }
 .dci-portal-brand-image { display:block; width:clamp(190px,21vw,280px); height:auto; filter:grayscale(1) invert(1); mix-blend-mode:multiply; }
-.dci-portal-back { color:#24466b; font-size:14px; font-weight:600; text-decoration:none; }
+.dci-portal-back { color:#171717; font-size:14px; font-weight:600; text-decoration:none; }
 .dci-portal-content { width:min(1500px,calc(100% - 48px)); margin:24px auto; flex:1; min-width:0; }
 .dci-portal-intro { margin:0 0 24px; text-align:center; }
-.dci-portal-intro h1 { color:#14243a; font-size:32px; margin:0 0 8px; }
+.dci-portal-intro h1 { color:#171717; font-size:32px; margin:0 0 8px; }
 .dci-portal-intro p { color:#52637b; margin:0; font-size:15px; }
 .dci-portal-content:has(.dci-session) .dci-portal-intro { display:none; }
 .dci-portal-content:not(:has(.dci-session)) { width:min(460px,calc(100% - 32px)); flex:0; margin:auto; padding:36px 0; }
 .dci-portal-auth:not(:has(.dci-session)) { background:white; padding:30px; border:1px solid #dbe2ec; border-radius:16px; }
 .dci-login-form form { display:grid; gap:16px; }
 .dci-login-form label { display:block; margin-bottom:6px; font-size:14px; font-weight:600; }
-.dci-login-form input { width:100%; min-height:44px; background:white; color:#14243a; border:1px solid #c8d3e0; border-radius:8px; padding:11px; font:inherit; }
-.dci-login-form button,.dci-session-toolbar button { background:#075cba; color:white; border:1px solid #075cba; border-radius:8px; padding:11px 18px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+.dci-login-form input { width:100%; min-height:44px; background:white; color:#171717; border:1px solid #c8d3e0; border-radius:8px; padding:11px; font:inherit; }
+.dci-login-form button,.dci-session-toolbar button { background:#171717; color:white; border:1px solid #171717; border-radius:8px; padding:11px 18px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
 .dci-login-form button:disabled { opacity:.6; cursor:not-allowed; }
-.dci-login-form .dci-recover { background:transparent; color:#075cba; border:0; margin-top:14px; padding-left:0; }
+.dci-login-form .dci-recover { background:transparent; color:#171717; border:0; margin-top:14px; padding-left:0; }
 .dci-session-toolbar { display:flex; align-items:center; justify-content:flex-end; gap:18px; margin-bottom:18px; }
 .dci-session-toolbar div { display:grid; text-align:right; }
 .dci-session-toolbar span { font-size:13px; color:#52637b; }
-.dci-session-toolbar button { background:white; color:#24466b; border-color:#ccd6e2; }
-.dci-portal .dci-admin { background:white; min-height:650px; }
-.dci-portal .dci-admin-sidebar { padding-top:28px; }
-.dci-portal .dci-admin-header h2 { color:#14243a; margin-top:0; }
-.dci-portal .dci-admin-main { min-width:0; }
-.dci-inventory-counts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:24px 0; }
-.dci-inventory-counts > div { background:#f5f7fa; border:1px solid #e0e5eb; border-radius:12px; padding:18px; display:grid; gap:4px; }
-.dci-inventory-counts span { font-size:14px; color:#52637b; }
-.dci-inventory-counts strong { font-size:28px; color:#14243a; }
+.dci-session-toolbar button { background:white; color:#171717; border-color:#ccd6e2; }
 .dci-portal :is(a,button,input,select,textarea):focus-visible { outline:3px solid #6597cb; outline-offset:3px; }
 .dci-portal-footer { text-align:center; font-size:12px; color:#52637b; padding:20px; }
 @media(max-width:560px) { .dci-portal-content { width:calc(100% - 24px); } .dci-portal-header { padding:16px; } .dci-inventory-counts { grid-template-columns:1fr; } }
 
-/* Portal monocromático y compacto */
-.dci-portal { color:#171717; background:#f6f6f6; }
-.dci-portal .dci-admin { display:grid; grid-template-columns:205px minmax(0,1fr); border:1px solid #ddd; border-radius:12px; overflow:hidden; }
-.dci-portal .dci-admin-sidebar { background:#161616; color:white; padding:20px 12px; }
-.dci-portal .dci-admin-sidebar nav button { background:transparent; color:#eee; font-size:13px; padding:10px 12px; }
-.dci-portal .dci-admin-sidebar nav button[aria-pressed=true],.dci-portal .dci-admin-sidebar nav button:hover { background:#383838; color:white; }
-.dci-portal .dci-admin-main { padding:24px; color:#171717; background:white; font-size:13px; }
-.dci-portal .dci-admin-header h2 { font-size:24px; color:#171717; margin:0 0 5px; }
-.dci-portal .dci-admin-header p { font-size:13px; color:#666; }
-.dci-portal .dci-admin-main h3 { font-size:16px; color:#171717; }
-.dci-portal .dci-admin-main button,.dci-portal .dci-login-form button { background:#171717; color:white; border:1px solid #171717; border-radius:7px; font-size:12px; min-height:34px; padding:7px 12px; }
-.dci-portal .dci-admin-main button:disabled { opacity:.5; }
-.dci-portal .dci-admin-main :is(input,select,textarea) { background:white; color:#171717; border:1px solid #d5d5d5; border-radius:6px; font-size:13px; padding:8px; min-height:34px; max-width:100%; }
-.dci-portal .dci-admin-main label { font-size:12px; color:#444; }
-.dci-portal .dci-admin-main [hidden] { display:none !important; }
-.dci-portal .dci-inventory-counts > div { padding:12px 16px; background:#fafafa; border-color:#e4e4e4; }
-.dci-portal .dci-inventory-counts strong { font-size:23px; color:#171717; }
-.dci-portal .dci-inventory-counts span { font-size:12px; color:#666; }
-.dci-list-toolbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:18px 0 12px; }
-.dci-list-toolbar h3 { margin:0 auto 0 0; }
-.dci-list-toolbar input { width:220px; }
-.dci-list-toolbar select { width:auto; }
-.dci-compact-list { border:1px solid #e2e2e2; border-radius:9px; overflow:hidden; }
-.dci-compact-row { display:grid; grid-template-columns:minmax(145px,2fr) minmax(100px,1.15fr) minmax(100px,1.1fr) minmax(85px,1fr) auto; gap:12px; align-items:center; padding:12px; overflow-wrap:anywhere; }
-.dci-compact-head { background:#f5f5f5; font-size:12px; font-weight:600; color:#555; }
-.dci-compact-item { border-top:1px solid #e8e8e8; }
-.dci-compact-row small { display:block; color:#666; font-size:11px; margin-top:3px; }
-.dci-state { background:#eee; padding:3px 7px; border-radius:5px; display:inline-block; }
-.dci-compact-details { padding:18px; background:#fafafa; border-top:1px solid #e4e4e4; }
-.dci-compact-details > div { margin-bottom:12px; }
-.dci-portal .dci-admin-main table { width:100%; border-collapse:collapse; font-size:12px; }
-.dci-portal .dci-admin-main :is(td,th) { padding:9px; border-bottom:1px solid #ddd; text-align:left; }
-.dci-portal .dci-admin-main .dci-admin-property-card { padding:14px; margin:10px 0; border-color:#ddd; }
-.dci-portal .dci-admin-main .dci-admin-property-form { padding:16px; margin:14px 0; }
-.dci-portal .dci-portal-back,.dci-portal .dci-session-toolbar button { color:#171717; border-color:#ddd; }
-@media(max-width:1000px){.dci-portal .dci-admin{grid-template-columns:170px minmax(0,1fr)}.dci-compact-row{grid-template-columns:repeat(2,minmax(0,1fr))}.dci-compact-head{display:none}}
-@media(max-width:650px){.dci-portal .dci-admin{grid-template-columns:1fr}.dci-portal .dci-admin-sidebar nav{display:flex; flex-wrap:wrap; gap:5px}.dci-portal .dci-admin-main{padding:14px}.dci-compact-row{grid-template-columns:1fr}.dci-list-toolbar input{width:100%}}
 
-/* Área de trabajo amplia, sin modificar la pantalla de acceso. */
-.dci-portal .dci-portal-content:has(.dci-session) { width:95%; max-width:none; margin:24px auto; }
-.dci-portal .dci-admin { grid-template-columns:240px minmax(0,1fr); min-height:max(650px,calc(100vh - 260px)); }
-.dci-portal .dci-admin-sidebar { padding:24px 16px; }
-.dci-portal .dci-admin-sidebar nav button { font-size:16px; padding:13px 14px; min-height:48px; }
-.dci-portal .dci-admin-sidebar nav svg { width:20px; height:20px; }
-.dci-portal .dci-admin-main { padding:32px; font-size:16px; }
-.dci-portal .dci-admin-header h2 { font-size:28px; }
-.dci-portal .dci-admin-header p { font-size:15px; }
-.dci-portal .dci-admin-main h3 { font-size:20px; }
-.dci-portal .dci-admin-main button { font-size:14px; min-height:42px; padding:10px 16px; }
-.dci-portal .dci-admin-main :is(input,select,textarea) { font-size:15px; min-height:42px; padding:10px 12px; }
-.dci-portal .dci-admin-main label { font-size:14px; }
-.dci-portal .dci-inventory-counts > div { padding:20px; }
-.dci-portal .dci-inventory-counts span { font-size:14px; }
-.dci-portal .dci-inventory-counts strong { font-size:30px; }
-.dci-portal .dci-compact-row { padding:18px 16px; gap:16px; min-height:76px; }
-.dci-portal .dci-compact-head { font-size:14px; min-height:48px; }
-.dci-portal .dci-compact-row small { font-size:13px; }
-.dci-portal .dci-admin-main table { font-size:14px; }
-.dci-portal .dci-admin-main :is(td,th) { padding:12px; }
-.dci-portal .dci-list-toolbar input { width:280px; max-width:100%; }
-.dci-portal .dci-session-toolbar { font-size:16px; }
-.dci-portal .dci-session-toolbar span { font-size:14px; }
-.dci-portal .dci-admin-catalogo { font-size:14px; }
-@media(max-width:1100px) { .dci-portal .dci-admin { grid-template-columns:200px minmax(0,1fr); } .dci-portal .dci-admin-main { padding:22px; } .dci-portal .dci-compact-row { gap:10px; } }
-@media(max-width:650px) { .dci-portal .dci-admin { grid-template-columns:minmax(0,1fr); min-height:0; } .dci-portal .dci-admin-main { padding:14px; } .dci-portal .dci-admin-sidebar nav button { font-size:14px; } .dci-portal .dci-compact-row { padding:14px; } .dci-portal .dci-list-toolbar input { width:100%; } }
-/* Dashboard a pantalla completa */
-
-.dci-portal-content:has(.dci-admin) {
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  padding: 0;
-  flex: 1;
-}
-
-.dci-portal .dci-admin {
-  width: 100%;
-  max-width: none;
-  min-height: calc(100dvh - 140px);
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  grid-template-columns: 250px minmax(0, 1fr);
-}
-
-.dci-portal .dci-admin-sidebar {
-  border-radius: 0;
-  background: #171717;
-}
-
-.dci-portal .dci-admin-main {
-  padding: 32px;
-  font-size: 15px;
-}
-
-.dci-portal .dci-admin-header h2 {
-  font-size: 28px;
-}
-
-.dci-portal .dci-admin table {
-  font-size: 14px;
-}
-
-.dci-portal .dci-admin :is(th, td) {
-  padding: 16px;
-}
-
-.dci-portal .dci-admin button {
-  font-size: 14px;
-}
-
-.dci-portal:has(.dci-admin) .dci-portal-footer {
-  display: none;
-}
-
-@media (max-width: 768px) {
-  .dci-portal .dci-admin {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dci-portal .dci-admin-main {
-    padding: 16px;
-  }
-}
+/* Sesión activa: layout flexible sin márgenes exteriores. */
+.dci-portal:has(.dci-session) { min-height:100dvh; }
+.dci-portal:has(.dci-session) .dci-portal-header { padding:16px 28px; flex-shrink:0; }
+.dci-portal:has(.dci-session) .dci-portal-brand-image { width:240px; max-width:100%; }
+.dci-portal .dci-portal-content:has(.dci-session) { width:100%; max-width:none; margin:0; padding:0; flex:1; display:flex; flex-direction:column; }
+.dci-portal-auth:has(.dci-session), .dci-session { flex:1; display:flex; flex-direction:column; min-width:0; }
+.dci-session-toolbar { margin:0; padding:12px 28px; background:#fff; border-bottom:1px solid #e5e5e5; font-size:16px; }
+.dci-session-toolbar span { color:#666; font-size:14px; }
+.dci-session-toolbar button { background:#fff; color:#171717; border:1px solid #ccc; min-height:42px; }
+.dci-session > .dci-admin { flex:1; }
+.dci-portal:has(.dci-session) .dci-portal-footer { display:none; }
+@media(max-width:760px) { .dci-portal:has(.dci-session) .dci-portal-header,.dci-session-toolbar { padding:12px 16px; } .dci-portal:has(.dci-session) .dci-portal-brand-image { width:190px; } }
