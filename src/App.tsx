@@ -6,6 +6,7 @@ import GaleriaFotos from './components/GaleriaFotos'
 import FormularioContacto from './components/FormularioContacto'
 import AsesorPublico from './components/AsesorPublico'
 import { supabase } from './lib/supabase'
+import logo from './assets/dci-logo.webp'
 import './Catalogo.css'
 import './Portal.css'
 
@@ -26,7 +27,6 @@ type Casa = {
   area_m2: number | null
   map_lat: number | null
   map_lng: number | null
-  youtube_id: string | null
 }
 
 const filtrosIniciales = {
@@ -57,6 +57,7 @@ function enlaceMapa(casa: Casa): string | null {
 }
 
 function Catalogo() {
+  const [fondoPausado, setFondoPausado] = useState(false)
   const [casas, setCasas] = useState<Casa[]>([])
   const [destacadas, setDestacadas] = useState<Casa[]>([])
   const [diapositiva, setDiapositiva] = useState(0)
@@ -65,7 +66,6 @@ function Catalogo() {
   const [inicio, setInicio] = useState(true)
   const [errorDestacadas, setErrorDestacadas] = useState(false)
   const [abierta, setAbierta] = useState<string | null>(null)
-  const [videoActivo, setVideoActivo] = useState<string | null>(null)
   const [filtros, setFiltros] = useState(filtrosIniciales)
   const [msg, setMsg] = useState('')
   const [loading, setLoading] = useState(true)
@@ -99,10 +99,9 @@ function Catalogo() {
     setErrorDestacadas(false)
     setMsg('')
     setAbierta(null)
-    setVideoActivo(null)
     try {
       const columnas = `id, title, description, price, city, zone, type, operation,
-          bedrooms, bathrooms, parking, area_m2, featured, old_price, map_lat, map_lng, youtube_id`
+          bedrooms, bathrooms, parking, area_m2, featured, old_price, map_lat, map_lng`
       let consulta = supabase
         .from('properties')
         .select(columnas)
@@ -175,6 +174,14 @@ function Catalogo() {
   function buscar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     void cargar(filtros)
+    document.getElementById('propiedades')?.scrollIntoView()
+  }
+
+  function elegirOperacion(operacion: string) {
+    const nuevos = { ...filtrosIniciales, operacion }
+    setFiltros(nuevos)
+    void cargar(nuevos)
+    document.getElementById('propiedades')?.scrollIntoView()
   }
 
   function limpiar() {
@@ -185,7 +192,6 @@ function Catalogo() {
   function moverCarrusel(paso: number) {
     if (destacadas.length < 2) return
     setAbierta(prev => prev?.startsWith('destacadas:') ? null : prev)
-    setVideoActivo(null)
     setDiapositiva(prev => (prev + paso + destacadas.length) % destacadas.length)
   }
 
@@ -194,7 +200,6 @@ function Catalogo() {
     return lista.map(casa => {
       const clave = `${grupo}:${casa.id}`
       const mapa = enlaceMapa(casa)
-      const video = typeof casa.youtube_id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(casa.youtube_id) ? casa.youtube_id : null
       const anterior = casa.old_price
       const rebaja = anterior !== null && tieneReduccion(casa)
       const ahorro = rebaja ? anterior - casa.price : 0
@@ -204,7 +209,7 @@ function Catalogo() {
                 <div className="dci-public-photo">
                   <FotoPortada propiedadId={casa.id} />
                   <span className="dci-public-tag">{casa.operation === 'sale' ? 'Venta' : 'Renta'}</span>
-                  {casa.featured && <span className="dci-public-featured-tag">Destacada</span>}
+                  {casa.featured && <span className="dci-public-featured-tag">★ Destacada</span>}
                 </div>
                 <div className="dci-public-card-body">
                   <span className="dci-public-type">{tipos[casa.type] ?? casa.type}</span>
@@ -222,7 +227,7 @@ function Catalogo() {
                     {casa.parking !== null && <span>{casa.parking} estac.</span>}
                     {casa.area_m2 !== null && <span>{casa.area_m2} m²</span>}
                   </div>
-                  <button className="dci-public-button dci-public-details-button" type="button" aria-expanded={abierta === clave} onClick={() => { setVideoActivo(null); setAbierta(prev => prev === clave ? null : clave) }}>{abierta === clave ? 'Ocultar detalles' : 'Ver detalles'}</button>
+                  <button className="dci-public-button dci-public-details-button" type="button" aria-expanded={abierta === clave} onClick={() => setAbierta(prev => prev === clave ? null : clave)}>{abierta === clave ? 'Ocultar detalles' : 'Ver detalles'}</button>
                 </div>
                 {abierta === clave && <section className="dci-public-detail">
                   <h3>Detalles de la propiedad</h3>
@@ -231,11 +236,6 @@ function Catalogo() {
                   <p>Estacionamientos: {casa.parking ?? 'No especificado'} · Superficie: {casa.area_m2 !== null ? `${casa.area_m2} m²` : 'No especificada'}</p>
                   <h3>Descripción</h3><p className="dci-public-description">{casa.description || 'Esta propiedad aún no tiene descripción.'}</p>
                   <h3>Fotografías</h3><GaleriaFotos propiedadId={casa.id} />
-                  {video && <section className="dci-public-video">
-                    <h3>Recorrido en video</h3>
-                    {videoActivo === clave ? <iframe title={`Video de ${casa.title}`} src={`https://www.youtube-nocookie.com/embed/${video}`} loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /> : <button type="button" className="dci-public-button" onClick={() => setVideoActivo(clave)}>▶ Reproducir video de YouTube</button>}
-                    <p><a href={`https://www.youtube.com/watch?v=${video}`} target="_blank" rel="noopener noreferrer">Ver directamente en YouTube ↗</a></p>
-                  </section>}
                   {mapa && (
                     <section className="dci-public-map" aria-label="Ubicación publicada">
                       <h3>Ubicación de la propiedad</h3>
@@ -260,55 +260,82 @@ function Catalogo() {
 
   return (
     <main className="dci-catalogo">
-      <header className="dci-public-nav">
-        <div className="dci-public-wrap dci-public-nav-inner">
-          <a className="dci-public-brand" href="/" aria-label="DCI Distrito Center Inmuebles, inicio">
-            <img className="dci-brand-image" src="/dci-logo.webp" alt="" width="238" height="72" />
-          </a>
-          <nav aria-label="Navegación principal">
-            <a href="#buscar">Buscar inmuebles</a>
-            {inicio && destacadas.length > 0 && <a href="#destacadas">Destacadas</a>}
-            <a href="#propiedades">Catálogo</a>
-            <a className="dci-public-access" href="/panel">Acceso privado</a>
-          </nav>
-        </div>
-      </header>
-
-      <section className="dci-public-hero">
-        <div className="dci-public-wrap dci-public-hero-inner">
-          <div className="dci-hero-copy">
-            <h1>Encuentra tu próxima propiedad</h1>
-            <p>Descubre casas, departamentos y espacios en venta y renta.</p>
+      <div className={`dci-public-cover${fondoPausado ? ' dci-fondo-pausado' : ''}`} id="inicio">
+        <div className="dci-fondo-segundo" aria-hidden="true" />
+        <header className="dci-public-nav">
+          <div className="dci-public-nav-inner">
+            <a className="dci-public-brand" href="/" aria-label="DCI Distrito Center Inmuebles, inicio">
+              <img className="dci-brand-image" src={logo} alt="Distrito Center Inmuebles" width="792" height="233" />
+            </a>
+            <nav aria-label="Navegación principal">
+              <a className={inicio ? 'dci-nav-active' : ''} href="/">Inicio</a>
+              <button type="button" onClick={() => elegirOperacion('sale')}>Propiedades en venta <span aria-hidden="true">⌄</span></button>
+              <button type="button" onClick={() => elegirOperacion('rent')}>Propiedades en renta <span aria-hidden="true">⌄</span></button>
+              <a href="#nosotros">Nosotros</a>
+            </nav>
+            <a className="dci-nav-contact" href="#contacto">Contáctanos</a>
           </div>
-          <form id="buscar" className="dci-public-filter" onSubmit={buscar} noValidate>
-            <div className="dci-public-fields">
-              <div><label htmlFor="buscar-ciudad">Ciudad</label><input id="buscar-ciudad" value={filtros.ciudad} onChange={e => cambiar('ciudad', e.target.value)} placeholder="Monterrey" /></div>
-              <div><label htmlFor="buscar-zona">Zona o colonia</label><input id="buscar-zona" value={filtros.zona} onChange={e => cambiar('zona', e.target.value)} placeholder="Valle Oriente" /></div>
-              <div><label htmlFor="buscar-operacion">Operación</label><select id="buscar-operacion" value={filtros.operacion} onChange={e => cambiar('operacion', e.target.value)}><option value="">Venta y renta</option><option value="sale">Venta</option><option value="rent">Renta</option></select></div>
-              <div><label htmlFor="buscar-tipo">Tipo de inmueble</label><select id="buscar-tipo" value={filtros.tipo} onChange={e => cambiar('tipo', e.target.value)}><option value="">Todos los tipos</option>{Object.entries(tipos).map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}</select></div>
-              <button className="dci-public-button dci-search-submit" type="submit" disabled={loading}><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>{loading ? 'Buscando…' : 'Buscar'}</button>
-            </div>
-            <div className="dci-filter-options">
-              <details className="dci-advanced">
-                <summary>Más filtros{(filtros.precioMin || filtros.precioMax || filtros.orden !== 'recientes') ? ' · Activos' : ''}</summary>
-                <div className="dci-advanced-fields">
-                  <div><label htmlFor="precio-min">Precio mínimo (MXN)</label><input id="precio-min" type="number" min="0" value={filtros.precioMin} onChange={e => cambiar('precioMin', e.target.value)} placeholder="Sin mínimo" /></div>
-                  <div><label htmlFor="precio-max">Precio máximo (MXN)</label><input id="precio-max" type="number" min="1" value={filtros.precioMax} onChange={e => cambiar('precioMax', e.target.value)} placeholder="Sin máximo" /></div>
-                  <div><label htmlFor="buscar-orden">Ordenar por</label><select id="buscar-orden" value={filtros.orden} onChange={e => cambiar('orden', e.target.value)}><option value="recientes">Más recientes</option><option value="menor">Menor precio</option><option value="mayor">Mayor precio</option></select></div>
-                </div>
-              </details>
-              <button type="button" className="dci-public-text-button" onClick={limpiar} disabled={loading}>Limpiar filtros</button>
-            </div>
-          </form>
-          <p className="dci-hero-note">Imagen arquitectónica ilustrativa</p>
-        </div>
-      </section>
+        </header>
 
+        <section className="dci-public-hero" aria-labelledby="titulo-inicio">
+          <div className="dci-public-wrap dci-hero-copy">
+            <h1 id="titulo-inicio">Encuentra la propiedad ideal<br className="dci-desktop-break" /> para tu próxima etapa</h1>
+            <p>Compra, renta y descubre propiedades en Monterrey y sus alrededores,<br className="dci-desktop-break" /> con el respaldo de DCI Distrito Center Inmuebles.</p>
+            <a className="dci-public-hero-link" href="#buscar">Explorar propiedades <span aria-hidden="true">→</span></a>
+          </div>
+        </section>
+
+        <section id="nosotros" className="dci-public-benefits" aria-label="Servicios de DCI">
+          <article className="dci-benefit">
+            <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M3 11 9 3h14l6 8-13 18L3 11Zm0 0h26M9 3l7 26 7-26M9 11l7-8 7 8" /></svg>
+            <h2>Propiedades premium</h2>
+            <p>Descubre inmuebles seleccionados en Monterrey y sus alrededores.</p>
+          </article>
+          <article className="dci-benefit">
+            <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="11" cy="9" r="5"/><path d="M2 28v-5a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v5M22 4a5 5 0 0 1 0 10m2 3a7 7 0 0 1 6 7v4"/></svg>
+            <h2>Atención personalizada</h2>
+            <p>Te acompañamos en la búsqueda de un inmueble que se adapte a tus necesidades.</p>
+          </article>
+          <article className="dci-benefit">
+            <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M16 3 28 8v9c0 6-7 10-12 13C11 27 4 23 4 17V8l12-5Z"/><path d="m10 16 4 4 8-8"/></svg>
+            <h2>Asesoría confiable</h2>
+            <p>Cuenta con el apoyo de nuestro equipo durante cada etapa de tu búsqueda.</p>
+          </article>
+        </section>
+
+        <div className="dci-search-wrap">
+        <form id="buscar" className="dci-public-filter" onSubmit={buscar}>
+          <div className="dci-public-filter-heading">
+            <h2>Busca en nuestro catálogo de propiedades</h2>
+            <button type="button" className="dci-public-text-button" onClick={limpiar} disabled={loading}>Limpiar filtros</button>
+          </div>
+          <div className="dci-public-fields">
+            <div><label htmlFor="buscar-ciudad">Ciudad</label><input id="buscar-ciudad" value={filtros.ciudad} onChange={e => cambiar('ciudad', e.target.value)} placeholder="Ej. Monterrey" /></div>
+            <div><label htmlFor="buscar-zona">Zona o colonia</label><input id="buscar-zona" value={filtros.zona} onChange={e => cambiar('zona', e.target.value)} placeholder="Ej. Valle Oriente" /></div>
+            <div><label htmlFor="buscar-operacion">Operación</label><select id="buscar-operacion" value={filtros.operacion} onChange={e => cambiar('operacion', e.target.value)}><option value="">Venta y renta</option><option value="sale">Venta</option><option value="rent">Renta</option></select></div>
+            <div><label htmlFor="buscar-tipo">Tipo de inmueble</label><select id="buscar-tipo" value={filtros.tipo} onChange={e => cambiar('tipo', e.target.value)}><option value="">Todos los tipos</option>{Object.entries(tipos).map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}</select></div>
+            <div><label htmlFor="precio-min">Precio mínimo (MXN)</label><input id="precio-min" type="number" min="0" value={filtros.precioMin} onChange={e => cambiar('precioMin', e.target.value)} placeholder="Sin mínimo" /></div>
+            <div><label htmlFor="precio-max">Precio máximo (MXN)</label><input id="precio-max" type="number" min="1" value={filtros.precioMax} onChange={e => cambiar('precioMax', e.target.value)} placeholder="Sin máximo" /></div>
+            <button className="dci-public-button dci-search-button" type="submit" disabled={loading}>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+              {loading ? 'Buscando…' : 'Buscar propiedades'}
+            </button>
+          </div>
+          <div className="dci-search-sort"><label htmlFor="buscar-orden">Ordenar por</label><select id="buscar-orden" value={filtros.orden} onChange={e => cambiar('orden', e.target.value)}><option value="recientes">Más recientes</option><option value="menor">Menor precio</option><option value="mayor">Mayor precio</option></select></div>
+        </form>
+        </div>
+        <div className="dci-fondo-controles">
+          <button type="button" className="dci-fondo-boton" onClick={() => setFondoPausado(prev => !prev)}>
+            <span aria-hidden="true">{fondoPausado ? '▶' : 'Ⅱ'}</span> {fondoPausado ? 'Reanudar fondo' : 'Pausar fondo'}
+          </button>
+        </div>
+      </div>
       <div className="dci-public-wrap dci-public-body">
+
         {inicio && !loading && (destacadas.length > 0 || errorDestacadas) && (
           <section id="destacadas" className="dci-public-results dci-public-featured" aria-labelledby="titulo-destacadas">
             <div className="dci-public-results-heading">
-              <div><h2 id="titulo-destacadas">Propiedades destacadas</h2></div>
+              <div><span className="dci-public-kicker">SELECCIÓN DCI</span><h2 id="titulo-destacadas">Propiedades destacadas</h2></div>
             </div>
             {errorDestacadas && <p className="dci-public-notice" role="status">No pudimos cargar las propiedades destacadas.</p>}
             {destacadas.length > 0 && (
@@ -333,7 +360,7 @@ function Catalogo() {
         {inicio && !loading && (rebajas.length > 0 || errorRebajas) && (
           <section id="rebajas" className="dci-public-results dci-public-rebajas" aria-labelledby="titulo-rebajas">
             <div className="dci-public-results-heading">
-              <div><h2 id="titulo-rebajas">Bajaron de precio</h2></div>
+              <div><span className="dci-public-kicker">OPORTUNIDADES DCI</span><h2 id="titulo-rebajas">Bajaron de precio</h2></div>
             </div>
             {errorRebajas && <p className="dci-public-notice" role="status">No pudimos cargar las reducciones de precio.</p>}
             {rebajas.length > 0 && <div className="dci-public-grid">{renderCasas(rebajas, 'rebajas')}</div>}
@@ -342,7 +369,7 @@ function Catalogo() {
 
         <section id="propiedades" className="dci-public-results" aria-busy={loading}>
           <div className="dci-public-results-heading">
-            <div><h2>{inicio ? 'Lo más nuevo' : 'Propiedades disponibles'}</h2></div>
+            <div><span className="dci-public-kicker">CATÁLOGO DCI</span><h2>{inicio ? 'Lo más nuevo' : 'Propiedades disponibles'}</h2></div>
             {!loading && <span>{inicio ? `${Math.min(casas.length, 6)} recientes` : `${casas.length}${casas.length === 50 ? ' (límite de búsqueda)' : casas.length === 1 ? ' resultado' : ' resultados'}`}</span>}
           </div>
           {loading && <p className="dci-public-notice" role="status">Cargando propiedades…</p>}
@@ -354,14 +381,19 @@ function Catalogo() {
         {inicio && !loading && casas.length > 6 && (
           <section className="dci-public-results dci-public-more">
             <div className="dci-public-results-heading">
-              <div><h2>Más propiedades</h2></div>
+              <div><span className="dci-public-kicker">EXPLORA EL CATÁLOGO</span><h2>Más propiedades</h2></div>
               <span>{casas.length === 50 ? 'Mostrando hasta 50 propiedades en total; usa los filtros para afinar.' : `${casas.length - 6} más`}</span>
             </div>
             <div className="dci-public-grid">{renderCasas(casas.slice(6), 'mas')}</div>
           </section>
         )}
       </div>
-      <footer className="dci-public-footer"><div className="dci-public-wrap"><a className="dci-public-brand" href="/" aria-label="DCI, inicio"><img className="dci-brand-image" src="/dci-logo.webp" alt="" width="238" height="72" /></a><div className="dci-footer-copy"><span>Distrito Center Inmuebles · Venta y renta de propiedades</span><a href="/panel">Acceso para asesores y administradores ↗</a></div></div></footer>
+      <footer id="contacto" className="dci-public-footer">
+        <div className="dci-public-wrap">
+          <div className="dci-footer-brand"><img src={logo} alt="DCI Distrito Center Inmuebles" width="792" height="233" /><p>Monterrey, Nuevo León</p></div>
+          <div className="dci-footer-contact"><h2>Contáctanos</h2><a href="mailto:distritocenterinmuebles@gmail.com">distritocenterinmuebles@gmail.com</a><a href="/panel">Acceso para asesores y administradores</a></div>
+        </div>
+      </footer>
     </main>
   )
 }
