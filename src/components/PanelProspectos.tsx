@@ -58,6 +58,10 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
   const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState('')
   const [mostrarNuevo, setMostrarNuevo] = useState(false)
+  const [seleccion, setSeleccion] = useState<string | null>(null)
+  const [busqueda, setBusqueda] = useState('')
+  const [filtro, setFiltro] = useState('')
+  const visibles = prospectos.filter(p => (!filtro || p.status === filtro) && [p.name, p.email, p.phone, Array.isArray(p.properties) ? p.properties[0]?.title : p.properties?.title].some(v => (v ?? '').toLowerCase().includes(busqueda.trim().toLowerCase())))
   const ocupado = cargando || actualizando !== null || guardandoNotas !== null || asignando !== null
   const pendientes = prospectos.some(p => (borradores[p.id] ?? '').trim() !== (p.notes ?? '') || (elegidos[p.id] ?? '') !== (p.agent_id ?? ''))
 
@@ -239,8 +243,8 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
     <section className="dci-crm">
       <header className="dci-crm-header">
         <div>
-          <span className="dci-crm-eyebrow">DCI / CRM</span>
-      <h2>{esAdmin ? 'Prospectos' : 'Mis prospectos'}</h2>
+          
+      
       <p>
         {esAdmin
           ? 'Personas interesadas en las propiedades de DCI.'
@@ -257,7 +261,7 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
       <button
         className="dci-crm-refresh"
         type="button"
-        onClick={() => void cargar()}
+        onClick={() => { if (!pendientes || window.confirm('¿Descartar los cambios sin guardar?')) void cargar() }}
         disabled={ocupado || mostrarNuevo}
       >
         {cargando ? 'Cargando...' : 'Actualizar prospectos'}
@@ -265,11 +269,11 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
       </div>
       </header>
 
-      {mostrarNuevo && <NuevoProspecto esAdmin={esAdmin} onCancelar={() => setMostrarNuevo(false)} onCreado={async () => {
+      {mostrarNuevo && <Ventana titulo="Nuevo prospecto" cerrar={() => {}} ocultarCerrar><NuevoProspecto esAdmin={esAdmin} onCancelar={() => setMostrarNuevo(false)} onCreado={async () => {
         setMostrarNuevo(false)
         await cargar()
         setMensaje('Prospecto registrado correctamente.')
-      }} />}
+      }} /></Ventana>}
 
       {error && <p role="alert" className="dci-crm-alert">{error}</p>}
       {mensaje && <p role="status" className="dci-crm-success">{mensaje}</p>}
@@ -291,13 +295,23 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
         </div>
       )}
 
+      {!cargando && <>
+        <div className="dci-list-toolbar"><input aria-label="Buscar prospectos" placeholder="Buscar por nombre, contacto o propiedad" value={busqueda} onChange={e => setBusqueda(e.target.value)} /><select aria-label="Filtrar estado" value={filtro} onChange={e => setFiltro(e.target.value)}><option value="">Todos los estados</option>{estados.map(e => <option key={e.valor} value={e.valor}>{e.nombre}</option>)}</select></div>
+        <div className="dci-list-scroll"><table className="dci-list-table"><thead><tr><th>Cliente</th><th>Contacto</th><th>Propiedad</th><th>Estado</th>{esAdmin && <th>Asesor</th>}<th>Acciones</th></tr></thead><tbody>
+        {visibles.map(p => <tr key={p.id}><td><strong>{p.name}</strong><small>{origenes[p.source] ?? p.source}</small></td><td>{p.phone || p.email || 'Sin contacto'}</td><td>{(Array.isArray(p.properties) ? p.properties[0]?.title : p.properties?.title) ?? 'Sin propiedad visible'}</td><td><span className="dci-list-status">{estados.find(e => e.valor === p.status)?.nombre ?? p.status}</span></td>{esAdmin && <td>{asesores.find(a => a.id === p.agent_id)?.name ?? (p.agent_id ? 'Asesor no disponible' : 'Sin asignar')}</td>}<td><button type="button" disabled={ocupado || mostrarNuevo} onClick={() => {setSeleccion(p.id); setError(''); setMensaje('')}}>Gestionar</button></td></tr>)}
+        </tbody></table>{visibles.length === 0 && <p className="dci-list-empty">No hay resultados.</p>}</div>
+      </>}
       <div className="dci-crm-grid">
-      {!mostrarNuevo && !cargando && prospectos.map((p) => {
+
+      {!mostrarNuevo && !cargando && prospectos.filter(p => p.id === seleccion).map((p) => {
         const propiedad = Array.isArray(p.properties)
           ? p.properties[0]?.title
           : p.properties?.title
 
         return (
+          <Ventana key={p.id} titulo={p.name} cerrar={() => { if (ocupado) return; setSeleccion(null) }}>
+          {error && <p role="alert" className="dci-crm-alert">{error}</p>}
+          {mensaje && <p role="status" className="dci-crm-success">{mensaje}</p>}
           <article
             key={p.id}
             className="dci-crm-contact"
@@ -421,7 +435,7 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
             <small className="dci-crm-date">
               Recibido: {new Date(p.created_at).toLocaleString('es-MX')}
             </small>
-          </article>
+          </article></Ventana>
         )
       })}
       </div>
@@ -523,7 +537,7 @@ function NuevoProspecto({ esAdmin, onCancelar, onCreado }: NuevoProps) {
 
   return (
     <form className="dci-crm-new" onSubmit={guardar}>
-      <h3>Nuevo prospecto</h3>
+      
       <p>Registra un contacto recibido fuera de la página web.</p>
       {errorOpciones && <p role="status" className="dci-crm-alert">{errorOpciones}</p>}
       {error && <p role="alert" className="dci-crm-alert">{error}</p>}
@@ -553,4 +567,10 @@ function NuevoProspecto({ esAdmin, onCancelar, onCreado }: NuevoProps) {
       </fieldset>
     </form>
   )
+}
+
+export function Ventana({titulo, cerrar, children, ocultarCerrar = false}: {titulo: string; cerrar: () => void; ocultarCerrar?: boolean; children: import('react').ReactNode}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => { const dialog = ref.current; dialog?.showModal(); return () => { dialog?.close() } }, [])
+  return <dialog ref={ref} className="dci-list-dialog" onCancel={e => {e.preventDefault(); cerrar()}}><div className="dci-list-dialog-head"><h2>{titulo}</h2>{!ocultarCerrar && <button type="button" onClick={cerrar}>Cerrar</button>}</div><div className="dci-list-dialog-body">{children}</div></dialog>
 }
