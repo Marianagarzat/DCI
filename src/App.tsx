@@ -7,6 +7,10 @@ import FormularioContacto from './components/FormularioContacto'
 import AsesorPublico from './components/AsesorPublico'
 import { supabase } from './lib/supabase'
 import logo from './assets/dci-logo.webp'
+import fondo1 from './assets/dci-portada.webp'
+import fondo2 from './assets/dci-portada-2.webp'
+import fondo3 from './assets/dci-portada-3.webp'
+import fondo4 from './assets/dci-portada-4.webp'
 import './Catalogo.css'
 import './Portal.css'
 
@@ -28,6 +32,9 @@ type Casa = {
   map_lat: number | null
   map_lng: number | null
 }
+
+const columnas = `id, title, description, price, city, zone, type, operation,
+          bedrooms, bathrooms, parking, area_m2, featured, old_price, map_lat, map_lng`
 
 const filtrosIniciales = {
   ciudad: '', zona: '', operacion: '', tipo: '',
@@ -56,19 +63,54 @@ function enlaceMapa(casa: Casa): string | null {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`
 }
 
-function Catalogo() {
-  const [fondoPausado, setFondoPausado] = useState(false)
+type Filtros = typeof filtrosIniciales
+
+function filtrosDesdeUrl(): Filtros {
+  const q = new URLSearchParams(window.location.search)
+  const operacion = q.get('operacion')
+  const tipo = q.get('tipo') ?? ''
+  const orden = q.get('orden')
+  return {
+    ciudad: q.get('ciudad') ?? '', zona: q.get('zona') ?? '',
+    operacion: operacion === 'venta' ? 'sale' : operacion === 'renta' ? 'rent' : '',
+    tipo: Object.prototype.hasOwnProperty.call(tipos, tipo) ? tipo : '',
+    precioMin: q.get('precioMin') ?? '', precioMax: q.get('precioMax') ?? '',
+    orden: orden === 'menor' || orden === 'mayor' ? orden : 'recientes'
+  }
+}
+
+function urlCatalogo(f: Filtros, ruta = '/catalogo'): string {
+  const q = new URLSearchParams()
+  for (const [campo, valor] of Object.entries(f)) {
+    if (!valor.trim() || (campo === 'orden' && valor === 'recientes')) continue
+    q.set(campo, campo === 'operacion' ? (valor === 'sale' ? 'venta' : 'renta') : valor.trim())
+  }
+  return `${ruta}${q.size ? `?${q.toString()}` : ''}`
+}
+
+function sinFiltros(f: Filtros): boolean {
+  return Object.keys(filtrosIniciales).every(campo => f[campo as keyof Filtros] === filtrosIniciales[campo as keyof Filtros])
+}
+
+function errorPrecios(f: Filtros): string {
+  const min = f.precioMin === '' ? null : Number(f.precioMin)
+  const max = f.precioMax === '' ? null : Number(f.precioMax)
+  if ((min !== null && (!Number.isFinite(min) || min < 0)) ||
+      (max !== null && (!Number.isFinite(max) || max <= 0))) return 'Revisa los precios que ingresaste.'
+  if (min !== null && max !== null && min > max) return 'El precio mínimo no puede superar al máximo.'
+  return ''
+}
+
+function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; esDestacadas?: boolean }) {
   const [casas, setCasas] = useState<Casa[]>([])
-  const [destacadas, setDestacadas] = useState<Casa[]>([])
+  const destacadas = esDestacadas ? casas.slice(0, 6) : []
   const [diapositiva, setDiapositiva] = useState(0)
   const [rebajas, setRebajas] = useState<Casa[]>([])
   const [errorRebajas, setErrorRebajas] = useState(false)
   const [inicio, setInicio] = useState(true)
-  const [errorDestacadas, setErrorDestacadas] = useState(false)
-  const [abierta, setAbierta] = useState<string | null>(null)
-  const [filtros, setFiltros] = useState(filtrosIniciales)
+  const [filtros, setFiltros] = useState<Filtros>(() => esCatalogo ? filtrosDesdeUrl() : filtrosIniciales)
   const [msg, setMsg] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(esCatalogo)
   const solicitud = useRef(0)
 
   function cambiar(campo: keyof typeof filtrosIniciales, valor: string) {
@@ -79,35 +121,28 @@ function Catalogo() {
     const min = f.precioMin === '' ? null : Number(f.precioMin)
     const max = f.precioMax === '' ? null : Number(f.precioMax)
 
-    if ((min !== null && (!Number.isFinite(min) || min < 0)) ||
-        (max !== null && (!Number.isFinite(max) || max <= 0))) {
-      setMsg('Revisa los precios que ingresaste.')
-      return
-    }
-    if (min !== null && max !== null && min > max) {
-      setMsg('El precio mínimo no puede superar al máximo.')
+    const error = errorPrecios(f)
+    if (error) {
+      setMsg(error)
+      setLoading(false)
       return
     }
 
     const actual = ++solicitud.current
     setLoading(true)
     setInicio(mostrarInicio)
-    setDestacadas([])
     setDiapositiva(0)
     setRebajas([])
     setErrorRebajas(false)
-    setErrorDestacadas(false)
     setMsg('')
-    setAbierta(null)
     try {
-      const columnas = `id, title, description, price, city, zone, type, operation,
-          bedrooms, bathrooms, parking, area_m2, featured, old_price, map_lat, map_lng`
       let consulta = supabase
         .from('properties')
         .select(columnas)
         .eq('published', true)
         .in('status', ['available', 'reserved'])
 
+      if (esDestacadas) consulta = consulta.eq('featured', true)
       if (f.ciudad.trim()) consulta = consulta.ilike('city', `%${f.ciudad.trim()}%`)
       if (f.zona.trim()) consulta = consulta.ilike('zone', `%${f.zona.trim()}%`)
       if (f.operacion) consulta = consulta.eq('operation', f.operacion)
@@ -119,17 +154,9 @@ function Catalogo() {
       else if (f.orden === 'mayor') consulta = consulta.order('price', { ascending: false })
       else consulta = consulta.order('created_at', { ascending: false })
 
-      const [resultado, seleccion, descuentos] = await Promise.all([
+      const [resultado, descuentos] = await Promise.all([
         consulta.limit(50),
-        mostrarInicio
-          ? supabase.from('properties').select(columnas)
-              .eq('published', true)
-              .in('status', ['available', 'reserved'])
-              .eq('featured', true)
-              .order('created_at', { ascending: false })
-              .limit(6)
-          : Promise.resolve(null),
-        mostrarInicio
+        mostrarInicio && !esDestacadas
           ? supabase.from('properties').select(columnas)
               .eq('published', true)
               .in('status', ['available', 'reserved'])
@@ -142,19 +169,13 @@ function Catalogo() {
       if (actual !== solicitud.current) return
       if (error) throw error
       setCasas(data ?? [])
-      if (seleccion?.error) {
-        console.error(seleccion.error)
-        setErrorDestacadas(true)
-      } else {
-        setDestacadas(seleccion?.data ?? [])
-      }
       if (descuentos?.error) {
         console.error(descuentos.error)
         setErrorRebajas(true)
       } else {
         setRebajas((descuentos?.data ?? []).filter(tieneReduccion).slice(0, 6))
       }
-      if (!data?.length) setMsg('No encontramos propiedades con esos filtros.')
+      if (!data?.length) setMsg(esDestacadas ? 'No hay propiedades destacadas con esos filtros.' : 'No encontramos propiedades con esos filtros.')
     } catch (error) {
       if (actual !== solicitud.current) return
       console.error(error)
@@ -163,35 +184,39 @@ function Catalogo() {
     } finally {
       if (actual === solicitud.current) setLoading(false)
     }
-  }, [])
+  }, [esDestacadas])
 
-  // Cargar el catálogo al entrar, sin pedirle al cliente que busque primero.
+  // Inicio no consulta inventario: los resultados viven en /catalogo.
   useEffect(() => {
-    void cargar(filtrosIniciales, true)
+    if (!esCatalogo) return
+    const iniciales = filtrosDesdeUrl()
+    void cargar(iniciales, sinFiltros(iniciales))
     return () => { solicitud.current += 1 }
-  }, [cargar])
+  }, [cargar, esCatalogo])
 
   function buscar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    void cargar(filtros)
-    document.getElementById('propiedades')?.scrollIntoView()
-  }
-
-  function elegirOperacion(operacion: string) {
-    const nuevos = { ...filtrosIniciales, operacion }
-    setFiltros(nuevos)
-    void cargar(nuevos)
-    document.getElementById('propiedades')?.scrollIntoView()
+    const error = errorPrecios(filtros)
+    if (error) { setMsg(error); return }
+    if (!esCatalogo) {
+      window.location.assign(urlCatalogo(filtros))
+      return
+    }
+    window.history.replaceState(null, '', urlCatalogo(filtros, esDestacadas ? '/destacadas' : '/catalogo'))
+    void cargar(filtros, sinFiltros(filtros))
   }
 
   function limpiar() {
     setFiltros(filtrosIniciales)
-    void cargar(filtrosIniciales, true)
+    setMsg('')
+    if (esCatalogo) {
+      window.history.replaceState(null, '', esDestacadas ? '/destacadas' : '/catalogo')
+      void cargar(filtrosIniciales, true)
+    }
   }
 
   function moverCarrusel(paso: number) {
     if (destacadas.length < 2) return
-    setAbierta(prev => prev?.startsWith('destacadas:') ? null : prev)
     setDiapositiva(prev => (prev + paso + destacadas.length) % destacadas.length)
   }
 
@@ -199,27 +224,26 @@ function Catalogo() {
   function renderCasas(lista: Casa[], grupo: string) {
     return lista.map(casa => {
       const clave = `${grupo}:${casa.id}`
-      const mapa = enlaceMapa(casa)
       const anterior = casa.old_price
       const rebaja = anterior !== null && tieneReduccion(casa)
       const ahorro = rebaja ? anterior - casa.price : 0
       const porcentaje = rebaja ? ahorro / anterior * 100 : 0
       return (
-              <article key={clave} className={`dci-public-card${abierta === clave ? ' dci-public-card-open' : ''}`}>
+              <article key={clave} className="dci-public-card">
                 <div className="dci-public-photo">
                   <FotoPortada propiedadId={casa.id} />
-                  <span className="dci-public-tag">{casa.operation === 'sale' ? 'Venta' : 'Renta'}</span>
                   {casa.featured && <span className="dci-public-featured-tag">★ Destacada</span>}
                 </div>
                 <div className="dci-public-card-body">
+                  <div className="dci-card-top"><span className="dci-card-operation">{casa.operation === 'sale' ? 'En venta' : 'En renta'}</span><p className="dci-public-price">{moneda(casa.price)} <small>MXN</small></p></div>
                   <span className="dci-public-type">{tipos[casa.type] ?? casa.type}</span>
                   <h3>{casa.title}</h3>
-                  <p className="dci-public-location">{[casa.city, casa.zone].filter(Boolean).join(' · ') || 'Ubicación no especificada'}</p>
+                  <p className="dci-public-location">{[casa.city, casa.zone].filter(Boolean).join(', ') || 'Ubicación no especificada'}</p>
                   {rebaja && <div className="dci-public-reduction">
                     <span className="dci-public-old-price">Antes: <del>{moneda(anterior)}</del></span>
                     <span className="dci-public-discount">−{porcentaje.toLocaleString('es-MX', { maximumFractionDigits: 2 })}%</span>
                   </div>}
-                  <p className="dci-public-price">{moneda(casa.price)} <small>MXN</small></p>
+
                   {rebaja && <p className="dci-public-savings">Ahorra {moneda(ahorro)} MXN</p>}
                   <div className="dci-public-facts">
                     {casa.bedrooms !== null && <span>{casa.bedrooms} hab.</span>}
@@ -227,32 +251,9 @@ function Catalogo() {
                     {casa.parking !== null && <span>{casa.parking} estac.</span>}
                     {casa.area_m2 !== null && <span>{casa.area_m2} m²</span>}
                   </div>
-                  <button className="dci-public-button dci-public-details-button" type="button" aria-expanded={abierta === clave} onClick={() => setAbierta(prev => prev === clave ? null : clave)}>{abierta === clave ? 'Ocultar detalles' : 'Ver detalles'}</button>
+                  <a className="dci-public-button dci-public-details-button" href={urlPropiedad(casa.id)}>Ver detalles <span aria-hidden="true">→</span></a>
                 </div>
-                {abierta === clave && <section className="dci-public-detail">
-                  <h3>Detalles de la propiedad</h3>
-                  <p>Operación: {casa.operation === 'sale' ? 'Venta' : 'Renta'} · {tipos[casa.type] ?? casa.type}</p>
-                  <p>Habitaciones: {casa.bedrooms ?? 'No especificado'} · Baños: {casa.bathrooms ?? 'No especificado'}</p>
-                  <p>Estacionamientos: {casa.parking ?? 'No especificado'} · Superficie: {casa.area_m2 !== null ? `${casa.area_m2} m²` : 'No especificada'}</p>
-                  <h3>Descripción</h3><p className="dci-public-description">{casa.description || 'Esta propiedad aún no tiene descripción.'}</p>
-                  <h3>Fotografías</h3><GaleriaFotos propiedadId={casa.id} />
-                  {mapa && (
-                    <section className="dci-public-map" aria-label="Ubicación publicada">
-                      <h3>Ubicación de la propiedad</h3>
-                      <p>{[casa.zone, casa.city].filter(Boolean).join(' · ') || 'Ubicación publicada por DCI'}</p>
-                      <p>La ubicación puede ser aproximada. Confirma el domicilio con tu asesor.</p>
-                      <a className="dci-public-map-link" href={mapa} target="_blank" rel="noopener noreferrer">
-                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
-                          <circle cx="12" cy="10" r="2.5" />
-                        </svg>
-                        Ver ubicación en Google Maps ↗
-                      </a>
-                    </section>
-                  )}
-                  <AsesorPublico key={casa.id} propiedadId={casa.id} titulo={casa.title} />
-                  <div className="dci-public-contact"><FormularioContacto key={casa.id} propiedadId={casa.id} /></div>
-                </section>}
+
               </article>
       )
     })
@@ -260,28 +261,23 @@ function Catalogo() {
 
   return (
     <main className="dci-catalogo">
-      <div className={`dci-public-cover${fondoPausado ? ' dci-fondo-pausado' : ''}`} id="inicio">
-        <div className="dci-fondo-segundo" aria-hidden="true" />
-        <header className="dci-public-nav">
-          <div className="dci-public-nav-inner">
-            <a className="dci-public-brand" href="/" aria-label="DCI Distrito Center Inmuebles, inicio">
-              <img className="dci-brand-image" src={logo} alt="Distrito Center Inmuebles" width="792" height="233" />
-            </a>
-            <nav aria-label="Navegación principal">
-              <a className={inicio ? 'dci-nav-active' : ''} href="/">Inicio</a>
-              <button type="button" onClick={() => elegirOperacion('sale')}>Propiedades en venta <span aria-hidden="true">⌄</span></button>
-              <button type="button" onClick={() => elegirOperacion('rent')}>Propiedades en renta <span aria-hidden="true">⌄</span></button>
-              <a href="#nosotros">Nosotros</a>
-            </nav>
-            <a className="dci-nav-contact" href="#contacto">Contáctanos</a>
-          </div>
-        </header>
+      <div className={`dci-public-cover${esCatalogo ? ' dci-cover-catalogo' : ' dci-cover-inicio'}`} id="inicio">
+        <div className="dci-fondos" aria-hidden="true">
+          <img className="dci-fondo-base" src={fondo1} alt="" fetchPriority="high" />
+          {!esCatalogo && <>
+            <img className="dci-fondo dci-fondo-2" src={fondo2} alt="" />
+            <img className="dci-fondo dci-fondo-3" src={fondo3} alt="" />
+            <img className="dci-fondo dci-fondo-4" src={fondo4} alt="" />
+          </>}
+        </div>
+        <Navegacion pagina={esDestacadas ? 'destacadas' : esCatalogo ? 'catalogo' : 'inicio'} operacion={filtros.operacion} />
 
+        {!esCatalogo ? <>
         <section className="dci-public-hero" aria-labelledby="titulo-inicio">
           <div className="dci-public-wrap dci-hero-copy">
             <h1 id="titulo-inicio">Encuentra la propiedad ideal<br className="dci-desktop-break" /> para tu próxima etapa</h1>
             <p>Compra, renta y descubre propiedades en Monterrey y sus alrededores,<br className="dci-desktop-break" /> con el respaldo de DCI Distrito Center Inmuebles.</p>
-            <a className="dci-public-hero-link" href="#buscar">Explorar propiedades <span aria-hidden="true">→</span></a>
+            <a className="dci-public-hero-link" href="/catalogo">Explorar propiedades <span aria-hidden="true">→</span></a>
           </div>
         </section>
 
@@ -302,11 +298,17 @@ function Catalogo() {
             <p>Cuenta con el apoyo de nuestro equipo durante cada etapa de tu búsqueda.</p>
           </article>
         </section>
+        </> : <section className="dci-public-hero dci-catalogo-hero" aria-labelledby="titulo-catalogo">
+          <div className="dci-public-wrap dci-hero-copy">
+            
+            <h1 id="titulo-catalogo">{esDestacadas ? 'Propiedades destacadas' : filtros.operacion === 'sale' ? 'Propiedades en venta' : filtros.operacion === 'rent' ? 'Propiedades en renta' : 'Propiedades'}</h1>
+          </div>
+        </section>}
 
         <div className="dci-search-wrap">
         <form id="buscar" className="dci-public-filter" onSubmit={buscar}>
           <div className="dci-public-filter-heading">
-            <h2>Busca en nuestro catálogo de propiedades</h2>
+            <h2>{esDestacadas ? 'Buscar propiedades destacadas' : 'Buscar propiedades'}</h2>
             <button type="button" className="dci-public-text-button" onClick={limpiar} disabled={loading}>Limpiar filtros</button>
           </div>
           <div className="dci-public-fields">
@@ -322,22 +324,18 @@ function Catalogo() {
             </button>
           </div>
           <div className="dci-search-sort"><label htmlFor="buscar-orden">Ordenar por</label><select id="buscar-orden" value={filtros.orden} onChange={e => cambiar('orden', e.target.value)}><option value="recientes">Más recientes</option><option value="menor">Menor precio</option><option value="mayor">Mayor precio</option></select></div>
+          {!esCatalogo && msg && <p className="dci-public-notice dci-home-error" role="alert">{msg}</p>}
         </form>
         </div>
-        <div className="dci-fondo-controles">
-          <button type="button" className="dci-fondo-boton" onClick={() => setFondoPausado(prev => !prev)}>
-            <span aria-hidden="true">{fondoPausado ? '▶' : 'Ⅱ'}</span> {fondoPausado ? 'Reanudar fondo' : 'Pausar fondo'}
-          </button>
-        </div>
       </div>
-      <div className="dci-public-wrap dci-public-body">
+      {esCatalogo && <div className="dci-public-wrap dci-public-body">
+        {!esDestacadas && <div className="dci-featured-shortcut"><div><h2>Propiedades destacadas</h2></div><a className="dci-public-button" href="/destacadas">Ver destacadas →</a></div>}
 
-        {inicio && !loading && (destacadas.length > 0 || errorDestacadas) && (
+        {esDestacadas && !loading && destacadas.length > 0 && (
           <section id="destacadas" className="dci-public-results dci-public-featured" aria-labelledby="titulo-destacadas">
             <div className="dci-public-results-heading">
-              <div><span className="dci-public-kicker">SELECCIÓN DCI</span><h2 id="titulo-destacadas">Propiedades destacadas</h2></div>
+              <div><h2 id="titulo-destacadas">Propiedades destacadas</h2></div>
             </div>
-            {errorDestacadas && <p className="dci-public-notice" role="status">No pudimos cargar las propiedades destacadas.</p>}
             {destacadas.length > 0 && (
               <div className="dci-public-carousel" aria-roledescription="carrusel" aria-label="Selección de inmuebles destacados">
                 <div className="dci-public-carousel-toolbar">
@@ -357,10 +355,10 @@ function Catalogo() {
           </section>
         )}
 
-        {inicio && !loading && (rebajas.length > 0 || errorRebajas) && (
+        {!esDestacadas && inicio && !loading && (rebajas.length > 0 || errorRebajas) && (
           <section id="rebajas" className="dci-public-results dci-public-rebajas" aria-labelledby="titulo-rebajas">
             <div className="dci-public-results-heading">
-              <div><span className="dci-public-kicker">OPORTUNIDADES DCI</span><h2 id="titulo-rebajas">Bajaron de precio</h2></div>
+              <div><h2 id="titulo-rebajas">Bajaron de precio</h2></div>
             </div>
             {errorRebajas && <p className="dci-public-notice" role="status">No pudimos cargar las reducciones de precio.</p>}
             {rebajas.length > 0 && <div className="dci-public-grid">{renderCasas(rebajas, 'rebajas')}</div>}
@@ -369,31 +367,176 @@ function Catalogo() {
 
         <section id="propiedades" className="dci-public-results" aria-busy={loading}>
           <div className="dci-public-results-heading">
-            <div><span className="dci-public-kicker">CATÁLOGO DCI</span><h2>{inicio ? 'Lo más nuevo' : 'Propiedades disponibles'}</h2></div>
-            {!loading && <span>{inicio ? `${Math.min(casas.length, 6)} recientes` : `${casas.length}${casas.length === 50 ? ' (límite de búsqueda)' : casas.length === 1 ? ' resultado' : ' resultados'}`}</span>}
+            <div><h2>{esDestacadas ? 'Todas las destacadas' : inicio ? 'Lo más nuevo' : 'Propiedades disponibles'}</h2></div>
+            {!loading && <span>{inicio && !esDestacadas ? `${Math.min(casas.length, 6)} ${casas.length === 1 ? 'propiedad' : 'propiedades'}` : `${casas.length}${casas.length === 50 ? ' (límite de búsqueda)' : casas.length === 1 ? ' resultado' : ' resultados'}`}</span>}
           </div>
           {loading && <p className="dci-public-notice" role="status">Cargando propiedades…</p>}
           {msg && <p className="dci-public-notice" role="status">{msg}</p>}
           {!loading && <div className="dci-public-grid">
-            {renderCasas(inicio ? casas.slice(0, 6) : casas, 'catalogo')}
+            {renderCasas(inicio && !esDestacadas ? casas.slice(0, 6) : casas, 'catalogo')}
           </div>}
         </section>
-        {inicio && !loading && casas.length > 6 && (
+        {!esDestacadas && inicio && !loading && casas.length > 6 && (
           <section className="dci-public-results dci-public-more">
             <div className="dci-public-results-heading">
-              <div><span className="dci-public-kicker">EXPLORA EL CATÁLOGO</span><h2>Más propiedades</h2></div>
+              <div><h2>Más propiedades</h2></div>
               <span>{casas.length === 50 ? 'Mostrando hasta 50 propiedades en total; usa los filtros para afinar.' : `${casas.length - 6} más`}</span>
             </div>
             <div className="dci-public-grid">{renderCasas(casas.slice(6), 'mas')}</div>
           </section>
         )}
+      </div>}
+      <PiePublico />
+    </main>
+  )
+}
+
+
+function urlPropiedad(id: string) {
+  const q = new URLSearchParams({ volver: window.location.pathname + window.location.search })
+  return `/propiedad/${encodeURIComponent(id)}?${q.toString()}`
+}
+
+function regresoCatalogo() {
+  const valor = new URLSearchParams(window.location.search).get('volver')
+  if (!valor) return '/catalogo'
+  try {
+    const url = new URL(valor, window.location.origin)
+    if (url.origin === window.location.origin && ['/catalogo', '/destacadas'].includes(url.pathname)) {
+      return url.pathname + url.search
+    }
+  } catch { /* Ruta incorrecta: volver al catálogo. */ }
+  return '/catalogo'
+}
+
+const telefonoDCI = '528184994881'
+const whatsappDCI = `https://wa.me/${telefonoDCI}`
+
+function Navegacion({ pagina, operacion = '' }: { pagina: 'inicio' | 'catalogo' | 'destacadas' | 'propiedad'; operacion?: string }) {
+  const [abierto, setAbierto] = useState('')
+  const nav = useRef<HTMLElement>(null)
+  useEffect(() => {
+    function cerrar(e: PointerEvent) { if (!nav.current?.contains(e.target as Node)) setAbierto('') }
+    function escape(e: KeyboardEvent) { if (e.key === 'Escape') setAbierto('') }
+    document.addEventListener('pointerdown', cerrar)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', cerrar); document.removeEventListener('keydown', escape) }
+  }, [])
+  return (
+    <header className="dci-public-nav">
+      <div className="dci-public-nav-inner">
+        <a className="dci-public-brand" href="/" aria-label="DCI Distrito Center Inmuebles, inicio"><img className="dci-brand-image" src={logo} alt="Distrito Center Inmuebles" width="792" height="233" /></a>
+        <nav ref={nav} aria-label="Navegación principal">
+          <a className={pagina === 'inicio' ? 'dci-nav-active' : ''} href="/">Inicio</a>
+          {(['venta', 'renta'] as const).map(op => <div className="dci-menu" key={op}>
+            <button type="button" className={pagina === 'catalogo' && operacion === (op === 'venta' ? 'sale' : 'rent') ? 'dci-nav-active' : ''} aria-expanded={abierto === op} aria-controls={`menu-${op}`} onClick={() => setAbierto(v => v === op ? '' : op)}>Propiedades en {op} <span aria-hidden="true">▾</span></button>
+            {abierto === op && <div className="dci-dropdown" id={`menu-${op}`}>
+              <div><strong>Residencial</strong>{['house','apartment','land'].map(t => <a key={t} href={`/catalogo?operacion=${op}&tipo=${t}`}>{tipos[t]}</a>)}</div>
+              <div><strong>Comercial</strong>{['commercial','office'].map(t => <a key={t} href={`/catalogo?operacion=${op}&tipo=${t}`}>{tipos[t]}</a>)}</div>
+              <a className="dci-dropdown-all" href={`/catalogo?operacion=${op}`}>Ver todas en {op} →</a>
+            </div>}
+          </div>)}
+          <a href="/catalogo" className={pagina === 'catalogo' && !operacion ? 'dci-nav-active' : ''}>Catálogo</a>
+          <a href="/destacadas" className={pagina === 'destacadas' ? 'dci-nav-active' : ''}>Destacadas</a>
+          <a href="/#nosotros">Nosotros</a>
+        </nav>
+        <a className="dci-nav-contact" href="#contacto">Contáctanos</a>
       </div>
-      <footer id="contacto" className="dci-public-footer">
-        <div className="dci-public-wrap">
-          <div className="dci-footer-brand"><img src={logo} alt="DCI Distrito Center Inmuebles" width="792" height="233" /><p>Monterrey, Nuevo León</p></div>
-          <div className="dci-footer-contact"><h2>Contáctanos</h2><a href="mailto:distritocenterinmuebles@gmail.com">distritocenterinmuebles@gmail.com</a><a href="/panel">Acceso para asesores y administradores</a></div>
-        </div>
-      </footer>
+    </header>
+  )
+}
+
+function PiePublico() {
+  return <footer id="contacto" className="dci-public-footer">
+    <div className="dci-public-wrap dci-footer-grid">
+      <div className="dci-footer-brand"><img src={logo} alt="DCI Distrito Center Inmuebles" width="792" height="233" /><p>Soluciones inmobiliarias en Monterrey y sus alrededores.</p></div>
+      <div className="dci-footer-contact"><h2>Explora</h2><a href="/catalogo?operacion=venta">Propiedades en venta</a><a href="/catalogo?operacion=renta">Propiedades en renta</a><a href="/destacadas">Destacadas</a><a href="/#nosotros">Nosotros</a><a href="/panel">Acceso para asesores y administradores</a></div>
+      <div className="dci-footer-contact"><h2>Contáctanos</h2><a href="tel:+528184994881">+52 81 8499 4881</a><a href={whatsappDCI} target="_blank" rel="noopener noreferrer">WhatsApp de DCI ↗</a><a href="mailto:distritocenterinmuebles@gmail.com">distritocenterinmuebles@gmail.com</a><a href="mailto:serviciosinmobiliarioscrdr@gmail.com">serviciosinmobiliarioscrdr@gmail.com</a><span>Facebook: Distrito Center Inmuebles</span><span>Monterrey, Nuevo León</span></div>
+      <p className="dci-footer-copy">© {new Date().getFullYear()} Distrito Center Inmuebles. Todos los derechos reservados.</p>
+    </div>
+  </footer>
+}
+
+function FichaPropiedad({ id }: { id: string }) {
+  const [casa, setCasa] = useState<Casa | null>(null)
+  const [estado, setEstado] = useState<'cargando' | 'listo' | 'ausente' | 'error'>('cargando')
+  const [intento, setIntento] = useState(0)
+  const regreso = regresoCatalogo()
+
+  useEffect(() => {
+    let vigente = true
+    setCasa(null)
+    setEstado('cargando')
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      setEstado('ausente')
+      return
+    }
+    async function cargar() {
+      try {
+        const { data, error } = await supabase.from('properties').select(columnas)
+          .eq('id', id).eq('published', true).in('status', ['available', 'reserved']).maybeSingle()
+        if (!vigente) return
+        if (error) throw error
+        setCasa(data ?? null)
+        setEstado(data ? 'listo' : 'ausente')
+      } catch (error) {
+        if (!vigente) return
+        console.error('No pudimos cargar la propiedad:', error)
+        setEstado('error')
+      }
+    }
+    void cargar()
+    return () => { vigente = false }
+  }, [id, intento])
+
+  useEffect(() => {
+    const anterior = document.title
+    document.title = casa ? `${casa.title} | DCI` : 'Propiedad | DCI'
+    return () => { document.title = anterior }
+  }, [casa])
+
+  const mapa = casa ? enlaceMapa(casa) : null
+  const anterior = casa?.old_price ?? null
+  const rebaja = !!casa && anterior !== null && tieneReduccion(casa)
+
+  return (
+    <main className="dci-catalogo dci-property-page">
+      <div className="dci-property-top"><Navegacion pagina="propiedad" /></div>
+      <div className="dci-public-wrap dci-property-content">
+        <a className="dci-property-back" href={regreso}>← Volver a {regreso.startsWith('/destacadas') ? 'destacadas' : 'catálogo'}</a>
+        {estado === 'cargando' && <p className="dci-public-notice" role="status">Cargando propiedad…</p>}
+        {estado === 'ausente' && <div className="dci-public-notice"><h1>Propiedad no disponible</h1><p>Este inmueble ya no está publicado o el enlace no es válido.</p><a href="/catalogo">Explorar otras propiedades</a></div>}
+        {estado === 'error' && <div className="dci-public-notice" role="alert"><p>No pudimos cargar la propiedad. Intenta nuevamente.</p><button className="dci-public-button" type="button" onClick={() => setIntento(n => n + 1)}>Reintentar</button></div>}
+        {estado === 'listo' && casa && <>
+          <div className="dci-property-layout">
+            <div className="dci-property-main">
+              <section className="dci-property-gallery" aria-label="Fotografías de la propiedad">
+                <div className="dci-public-photo dci-property-cover-photo"><FotoPortada propiedadId={casa.id} /></div>
+                <div className="dci-property-gallery-inner"><h2>Galería de fotografías</h2><GaleriaFotos propiedadId={casa.id} /></div>
+              </section>
+              <section className="dci-property-panel"><h2>Descripción</h2><p className="dci-public-description">{casa.description || 'Esta propiedad aún no tiene descripción.'}</p>
+              </section>
+              {mapa && <section className="dci-property-panel dci-property-location"><h2>Ubicación aproximada</h2><p>{[casa.zone, casa.city].filter(Boolean).join(', ') || 'Ubicación publicada por DCI'}</p><p>Confirma el domicilio con tu asesor.</p><a className="dci-public-map-link" href={mapa} target="_blank" rel="noopener noreferrer">Ver ubicación en Google Maps ↗</a></section>}
+            </div>
+            <aside className="dci-property-side" aria-label="Contacto inmobiliario">
+              <div className="dci-property-panel">          <header className="dci-property-heading">
+            <div><span className="dci-card-operation">{casa.operation === 'sale' ? 'En venta' : 'En renta'}</span>
+              <h1>{casa.title}</h1><p>{[casa.zone, casa.city].filter(Boolean).join(', ') || 'Ubicación no especificada'}</p></div>
+            <div className="dci-property-price"><span>Precio {casa.operation === 'rent' ? 'de renta' : 'de venta'}</span>
+              {rebaja && anterior !== null && <div className="dci-public-reduction"><span className="dci-public-old-price">Antes: <del>{moneda(anterior)}</del></span><span className="dci-public-discount">−{((anterior-casa.price)/anterior*100).toLocaleString('es-MX', { maximumFractionDigits: 2 })}%</span></div>}
+              <p className="dci-public-price">{moneda(casa.price)} <small>MXN</small></p></div>
+          </header>
+                <div className="dci-property-facts">
+                  {[[casa.bedrooms, 'Habitaciones'], [casa.bathrooms, 'Baños'], [casa.parking, 'Estacionamientos'], [casa.area_m2, 'Superficie (m²)']].map(([valor, etiqueta]) => <div key={etiqueta}><strong>{valor ?? '—'}</strong><span>{etiqueta}</span></div>)}
+                </div><a className="dci-public-button dci-enquire" href="#solicitud">Solicitar información</a><a className="dci-company-wa" href={`${whatsappDCI}?text=${encodeURIComponent(`Hola, me interesa la propiedad ${casa.title}.`)}`} target="_blank" rel="noopener noreferrer">WhatsApp de la inmobiliaria</a><h2>¿Te interesa esta propiedad?</h2><p>Solicita más información a nuestro equipo.</p>
+                <AsesorPublico key={casa.id} propiedadId={casa.id} titulo={casa.title} />
+                <div id="solicitud" className="dci-public-contact"><FormularioContacto key={casa.id} propiedadId={casa.id} /></div>
+              </div>
+            </aside>
+          </div>
+        </>}
+      </div>
+      <PiePublico />
     </main>
   )
 }
@@ -408,7 +551,7 @@ export default function App() {
           <span className="dci-portal-logo">DCI</span>
           <span><strong>Distrito Center</strong><small>INMUEBLES</small></span>
         </a>
-        <a className="dci-portal-back" href="/">← Volver al catálogo</a>
+        <a className="dci-portal-back" href="/catalogo">← Volver al catálogo</a>
       </header>
       <div className="dci-portal-content">
         <div className="dci-portal-intro">
@@ -418,8 +561,10 @@ export default function App() {
         </div>
         <div className="dci-portal-auth"><Login /></div>
       </div>
-      <footer className="dci-portal-footer">DCI Distrito Center Inmuebles · Acceso para personal autorizado</footer>
+      <footer className="dci-portal-footer">DCI Distrito Center Inmuebles — Acceso para personal autorizado</footer>
     </main>
   )
-  return <Catalogo />
+  if (ruta.startsWith('/propiedad/')) return <FichaPropiedad id={ruta.slice('/propiedad/'.length)} />
+  if (ruta === '/destacadas') return <Catalogo esCatalogo esDestacadas />
+  return <Catalogo esCatalogo={ruta === '/catalogo'} />
 }
