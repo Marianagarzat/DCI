@@ -26,6 +26,7 @@ type Casa = {
   area_m2: number | null
   map_lat: number | null
   map_lng: number | null
+  youtube_id: string | null
 }
 
 const filtrosIniciales = {
@@ -64,6 +65,7 @@ function Catalogo() {
   const [inicio, setInicio] = useState(true)
   const [errorDestacadas, setErrorDestacadas] = useState(false)
   const [abierta, setAbierta] = useState<string | null>(null)
+  const [videoActivo, setVideoActivo] = useState<string | null>(null)
   const [filtros, setFiltros] = useState(filtrosIniciales)
   const [msg, setMsg] = useState('')
   const [loading, setLoading] = useState(true)
@@ -97,9 +99,10 @@ function Catalogo() {
     setErrorDestacadas(false)
     setMsg('')
     setAbierta(null)
+    setVideoActivo(null)
     try {
       const columnas = `id, title, description, price, city, zone, type, operation,
-          bedrooms, bathrooms, parking, area_m2, featured, old_price, map_lat, map_lng`
+          bedrooms, bathrooms, parking, area_m2, featured, old_price, map_lat, map_lng, youtube_id`
       let consulta = supabase
         .from('properties')
         .select(columnas)
@@ -182,6 +185,7 @@ function Catalogo() {
   function moverCarrusel(paso: number) {
     if (destacadas.length < 2) return
     setAbierta(prev => prev?.startsWith('destacadas:') ? null : prev)
+    setVideoActivo(null)
     setDiapositiva(prev => (prev + paso + destacadas.length) % destacadas.length)
   }
 
@@ -190,6 +194,7 @@ function Catalogo() {
     return lista.map(casa => {
       const clave = `${grupo}:${casa.id}`
       const mapa = enlaceMapa(casa)
+      const video = typeof casa.youtube_id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(casa.youtube_id) ? casa.youtube_id : null
       const anterior = casa.old_price
       const rebaja = anterior !== null && tieneReduccion(casa)
       const ahorro = rebaja ? anterior - casa.price : 0
@@ -217,7 +222,7 @@ function Catalogo() {
                     {casa.parking !== null && <span>{casa.parking} estac.</span>}
                     {casa.area_m2 !== null && <span>{casa.area_m2} m²</span>}
                   </div>
-                  <button className="dci-public-button dci-public-details-button" type="button" aria-expanded={abierta === clave} onClick={() => setAbierta(prev => prev === clave ? null : clave)}>{abierta === clave ? 'Ocultar detalles' : 'Ver detalles'}</button>
+                  <button className="dci-public-button dci-public-details-button" type="button" aria-expanded={abierta === clave} onClick={() => { setVideoActivo(null); setAbierta(prev => prev === clave ? null : clave) }}>{abierta === clave ? 'Ocultar detalles' : 'Ver detalles'}</button>
                 </div>
                 {abierta === clave && <section className="dci-public-detail">
                   <h3>Detalles de la propiedad</h3>
@@ -226,6 +231,11 @@ function Catalogo() {
                   <p>Estacionamientos: {casa.parking ?? 'No especificado'} · Superficie: {casa.area_m2 !== null ? `${casa.area_m2} m²` : 'No especificada'}</p>
                   <h3>Descripción</h3><p className="dci-public-description">{casa.description || 'Esta propiedad aún no tiene descripción.'}</p>
                   <h3>Fotografías</h3><GaleriaFotos propiedadId={casa.id} />
+                  {video && <section className="dci-public-video">
+                    <h3>Recorrido en video</h3>
+                    {videoActivo === clave ? <iframe title={`Video de ${casa.title}`} src={`https://www.youtube-nocookie.com/embed/${video}`} loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /> : <button type="button" className="dci-public-button" onClick={() => setVideoActivo(clave)}>▶ Reproducir video de YouTube</button>}
+                    <p><a href={`https://www.youtube.com/watch?v=${video}`} target="_blank" rel="noopener noreferrer">Ver directamente en YouTube ↗</a></p>
+                  </section>}
                   {mapa && (
                     <section className="dci-public-map" aria-label="Ubicación publicada">
                       <h3>Ubicación de la propiedad</h3>
@@ -253,11 +263,12 @@ function Catalogo() {
       <header className="dci-public-nav">
         <div className="dci-public-wrap dci-public-nav-inner">
           <a className="dci-public-brand" href="/" aria-label="DCI Distrito Center Inmuebles, inicio">
-            <span className="dci-public-logo">DCI</span>
-            <span><strong>Distrito Center</strong><small>INMUEBLES</small></span>
+            <img className="dci-brand-image" src="/dci-logo.webp" alt="" width="238" height="72" />
           </a>
           <nav aria-label="Navegación principal">
-            <a href="#propiedades">Propiedades</a>
+            <a href="#buscar">Buscar inmuebles</a>
+            {inicio && destacadas.length > 0 && <a href="#destacadas">Destacadas</a>}
+            <a href="#propiedades">Catálogo</a>
             <a className="dci-public-access" href="/panel">Acceso privado</a>
           </nav>
         </div>
@@ -265,14 +276,11 @@ function Catalogo() {
 
       <section className="dci-public-hero">
         <div className="dci-public-wrap">
-          <span className="dci-public-kicker">VENTA Y RENTA DE INMUEBLES</span>
-          <h1>Encuentra un espacio<br />para tu próxima etapa.</h1>
-          <p>Explora nuestro catálogo de propiedades y encuentra la opción que mejor se adapte a ti.</p>
-          <a className="dci-public-hero-link" href="#buscar">Explorar propiedades <span aria-hidden="true">↓</span></a>
-        </div>
-      </section>
-
-      <div className="dci-public-wrap dci-public-body">
+          <div className="dci-hero-copy">
+            <span className="dci-public-kicker">DISTRITO CENTER INMUEBLES <span aria-hidden="true">/</span> VENTA Y RENTA</span>
+            <h1>Tu próximo espacio.<br /><em>Tu próximo comienzo.</em></h1>
+            <p>Encuentra propiedades que se adapten a tu forma de vivir, invertir y crecer.</p>
+          </div>
         <form id="buscar" className="dci-public-filter" onSubmit={buscar}>
           <div className="dci-public-filter-heading">
             <div><span className="dci-public-kicker">TU BÚSQUEDA</span><h2>Encuentra tu propiedad</h2></div>
@@ -289,7 +297,11 @@ function Catalogo() {
             <button className="dci-public-button" type="submit" disabled={loading}>{loading ? 'Buscando…' : 'Buscar propiedades'}</button>
           </div>
         </form>
+        </div>
+        <div className="dci-public-wrap dci-hero-note">Imagen arquitectónica ilustrativa</div>
+      </section>
 
+      <div className="dci-public-wrap dci-public-body">
         {inicio && !loading && (destacadas.length > 0 || errorDestacadas) && (
           <section id="destacadas" className="dci-public-results dci-public-featured" aria-labelledby="titulo-destacadas">
             <div className="dci-public-results-heading">
@@ -346,7 +358,7 @@ function Catalogo() {
           </section>
         )}
       </div>
-      <footer className="dci-public-footer"><div className="dci-public-wrap"><span>DCI Distrito Center Inmuebles</span><a href="/panel">Acceso para asesores y administradores</a></div></footer>
+      <footer className="dci-public-footer"><div className="dci-public-wrap"><a className="dci-public-brand" href="/" aria-label="DCI, inicio"><img className="dci-brand-image" src="/dci-logo.webp" alt="" width="238" height="72" /></a><div className="dci-footer-copy"><span>Distrito Center Inmuebles · Venta y renta de propiedades</span><a href="/panel">Acceso para asesores y administradores ↗</a></div></div></footer>
     </main>
   )
 }

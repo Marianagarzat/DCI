@@ -2,10 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import SubirFotos from './SubirFotos'
 import UbicacionPropiedad from './UbicacionPropiedad'
-import VideoPropiedad from './VideoPropiedad'
 import PanelProspectos from './PanelProspectos'
 import PanelAsesores from './PanelAsesores'
 import './PanelAdmin.css'
+import { VideoPropiedad } from './VideoPropiedad'
 
 type Casa = {
   id: string
