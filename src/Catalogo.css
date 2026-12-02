@@ -150,7 +150,17 @@ html:has(.dci-catalogo) { scroll-behavior: smooth; }
 .dci-catalogo .dci-public-hero h1 { max-width: 1060px; margin: 0 auto 20px; color: #fff; font-size: clamp(36px,4.25vw,72px); font-weight: 750; line-height: 1.055; letter-spacing: -.055em; text-wrap: balance; text-shadow: 0 2px 20px #0006; }
 .dci-public-hero p { max-width: 850px; margin-inline: auto; color: #f1f3f7; font-size: clamp(15px,1.35vw,21px); line-height: 1.5; text-shadow: 0 2px 12px #0009; }
 .dci-public-hero-link { display: inline-flex; align-items: center; justify-content: space-between; gap: 22px; margin-top: 28px; padding: 6px 6px 6px 24px; background: #fff; color: #14161b; border: 0; border-radius: 999px; font-size: 15px; font-weight: 750; box-shadow: 0 6px 20px #0003; text-decoration: none; transition: transform .2s ease; }
-.dci-public-hero-link span { display: grid; place-items: center; width: 42px; height: 42px; color: white; background: #005dbf; border-radius: 50%; font-size: 23px; }
+.dci-public-hero-link span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: white;
+  background: #005dbf;
+  border-radius: 50%;
+  font-size: 23px;
+  transform: translateY(-2px);
+}
 .dci-public-hero-link:hover { color: #0056b8; transform: translateY(-2px); }
 .dci-public-benefits { width: min(960px,calc(100% - 48px)); margin: 0 auto clamp(24px,3vw,48px); display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; scroll-margin-top: 16px; }
 .dci-benefit { min-width: 0; padding: 22px 26px; background: linear-gradient(140deg,#ffffff16,#141b25a6 90%); border: 1px solid #ffffff48; border-radius: 18px; box-shadow: 0 8px 35px #0002; backdrop-filter: blur(13px); -webkit-backdrop-filter: blur(13px); animation: dci-aparecer .75s .28s ease-out both; }

@@ -20,3 +20,91 @@
 .dci-admin .dci-list-dialog { box-sizing:border-box; width:min(720px,calc(100% - 24px)); max-height:90dvh; margin:auto; padding:0; border:1px solid #ddd; border-radius:12px; background:white; color:#171717; overflow:auto; box-shadow:0 16px 60px #0004; }
 .dci-list-dialog::backdrop { background:#0007; }.dci-list-dialog-head { position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 24px; border-bottom:1px solid #ddd; background:white; }.dci-list-dialog-head h2 { font-size:21px; margin:0; }.dci-list-dialog-body { padding:20px 24px; }.dci-list-dialog .dci-admin-property-form { margin:0 0 16px; padding:0; border:0; }.dci-crm-contact-header { display:flex; justify-content:space-between; align-items:center; }.dci-crm-contact-header h3 { display:none; }.dci-crm-details { overflow-wrap:anywhere; }.dci-crm-field { margin:16px 0; }.dci-crm-field label { display:block; margin-bottom:5px; }.dci-crm-field textarea { display:block; width:100%; }.dci-crm-field select { margin-right:8px; }.dci-crm-date { color:#666; }.dci-crm-alert { color:#9f2525; }.dci-crm-success { color:#24613b; }.dci-crm-new fieldset { border:0; padding:0; margin:0; min-width:0; }.dci-crm-new-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }.dci-crm-new-fields label { display:grid; gap:5px; }.dci-crm-new-wide { grid-column:1/-1; }.dci-list-check { display:flex!important; gap:8px; align-items:center; }.dci-list-check input { width:auto!important; }
 @media(max-width:600px){.dci-crm-new-fields{grid-template-columns:1fr}.dci-list-dialog-body{padding:14px}.dci-list-dialog-head{padding:14px}.dci-list-toolbar{justify-content:stretch}.dci-list-toolbar input{flex:1 1 100%}}
+
+/* Ventanas del CRM: contraste y distribución consistente con el dashboard. */
+.dci-admin .dci-list-dialog {
+  color-scheme: light;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.dci-admin .dci-list-dialog .dci-list-dialog-head {
+  background: #fff;
+  color: #171717;
+}
+.dci-admin .dci-list-dialog .dci-list-dialog-head h2 {
+  color: #171717;
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 1.25;
+  margin: 0;
+}
+.dci-admin .dci-list-dialog .dci-list-dialog-body { padding: 24px; }
+.dci-admin .dci-crm-new { margin: 0; min-width: 0; }
+.dci-admin .dci-crm-new > p:first-of-type { margin: 0 0 22px; color: #555; }
+.dci-admin .dci-crm-new fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.dci-admin .dci-crm-new .dci-crm-new-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 18px 20px;
+}
+/* Mayor especificidad que .dci-admin-main label. */
+.dci-admin .dci-crm-new .dci-crm-new-fields > label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: #292929;
+  font-size: 14px;
+  font-weight: 550;
+}
+.dci-admin .dci-crm-new .dci-crm-new-fields :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #ccc;
+  border-radius: 7px;
+  background: #fff;
+  color: #171717;
+  font: inherit;
+  font-weight: 400;
+}
+.dci-admin .dci-crm-new .dci-crm-new-fields textarea { min-height: 105px; resize: vertical; }
+.dci-admin .dci-crm-new .dci-crm-new-fields small { display: block; color: #666; font-size: 12px; font-weight: 400; line-height: 1.4; }
+.dci-admin .dci-crm-new .dci-crm-new-wide { grid-column: 1 / -1; }
+.dci-admin .dci-crm-new .dci-crm-new-wide small { text-align: right; }
+.dci-admin .dci-crm-new .dci-crm-new-fields > p {
+  align-self: start;
+  margin: 27px 0 0;
+  padding: 11px 13px;
+  border: 1px solid #e5e5e5;
+  border-radius: 7px;
+  background: #f6f6f6;
+  color: #555;
+  font-size: 13px;
+}
+.dci-admin .dci-crm-new fieldset > p { margin: 16px 0; color: #666; font-size: 13px; }
+.dci-admin .dci-crm-new .dci-crm-actions {
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e5e5;
+}
+.dci-admin .dci-crm-new .dci-crm-actions button { min-height: 44px; }
+.dci-admin .dci-crm-new .dci-crm-actions .dci-crm-refresh { background: #fff; color: #171717; border-color: #ccc; }
+.dci-admin .dci-crm-new .dci-crm-actions .dci-crm-refresh:hover:not(:disabled) { background: #f1f1f1; }
+.dci-admin .dci-crm-new :is(input, select, textarea):focus-visible { outline: 2px solid #555; outline-offset: 2px; }
+@media (max-width: 600px) {
+  .dci-admin .dci-list-dialog .dci-list-dialog-head,
+  .dci-admin .dci-list-dialog .dci-list-dialog-body { padding: 16px; }
+  .dci-admin .dci-crm-new .dci-crm-new-fields { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .dci-admin .dci-crm-new .dci-crm-new-fields > p { margin: 0; }
+  .dci-admin .dci-crm-new .dci-crm-actions button { flex: 1 1 auto; }
+}
