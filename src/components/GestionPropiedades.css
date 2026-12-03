@@ -20,3 +20,6 @@
 .dci-agent-list .dci-compact-row button { justify-self:end; }
 @media(max-width:900px) { .dci-admin .dci-agent-list .dci-compact-row { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .dci-property-dialog-body,.dci-property-dialog-head { padding:16px; } .dci-property-options,.dci-admin .dci-property-edit-grid,.dci-admin .dci-agent-list .dci-compact-row { grid-template-columns:1fr; } }
+.dci-property-dialog .dci-property-dialog-head h2 {
+  color: #171717 !important;
+}
