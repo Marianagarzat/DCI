@@ -331,15 +331,17 @@ if (errorAgentes) {
   return (
     <section className="dci-admin">
       <aside className="dci-admin-sidebar">
+        <div className="dci-side-heading"><strong>Portal DCI</strong><span>Administrador</span></div>
+        <p className="dci-side-label">Gestión</p>
 
         <nav aria-label="Secciones del panel">
           <button
             type="button"
-            aria-pressed={seccion === 'inventario'}
-            onClick={() => setSeccion('inventario')}
+            aria-pressed={seccion === 'inventario' && filtro !== 'destacadas'}
+            onClick={() => { setSeccion('inventario'); setFiltro('todos') }}
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m3 10 9-7 9 7v11H3z"/><path d="M9 21v-8h6v8"/></svg>
-            Inventario
+            Propiedades
           </button>
           <button
             type="button"
@@ -357,13 +359,17 @@ if (errorAgentes) {
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="9" r="3"/><path d="M6 18a6 6 0 0 1 12 0"/></svg>
             Asesores
           </button>
+          <button type="button" aria-pressed={seccion === 'inventario' && filtro === 'destacadas'} onClick={() => { setSeccion('inventario'); setFiltro('destacadas'); setBusqueda('') }}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg>
+            Destacadas
+          </button>
         </nav>
-        <a className="dci-admin-catalogo" href="/">Ver sitio web <span aria-hidden="true">↗</span></a>
+        <a className="dci-admin-catalogo" href="/" target="_blank" rel="noopener noreferrer">Ver sitio web <span aria-hidden="true">↗</span></a>
       </aside>
 
       <div className="dci-admin-main">
         <header className="dci-admin-header">
-          <h2>{seccion === 'inventario' ? 'Inventario de propiedades' : seccion === 'prospectos' ? 'Gestión de prospectos' : 'Gestión de asesores'}</h2>
+          <h2>{seccion === 'inventario' ? (filtro === 'destacadas' ? 'Propiedades destacadas' : 'Inventario de propiedades') : seccion === 'prospectos' ? 'Gestión de prospectos' : 'Gestión de asesores'}</h2>
           <p>{seccion === 'inventario'
             ? 'Administra tus inmuebles, publicaciones y asesores responsables.'
             : seccion === 'prospectos'
