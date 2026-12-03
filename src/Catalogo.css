@@ -560,3 +560,20 @@ html:has(.dci-catalogo) { scroll-behavior: smooth; }
     border-radius: 999px !important;
   }
 }
+
+@media (min-width: 1100px) {
+  .dci-catalogo .dci-public-cover {
+    padding-top: 0 !important;
+  }
+
+  .dci-catalogo .dci-public-brand {
+    top: 0 !important;
+    left: 0 !important;
+    transform: none !important;
+    margin: 0 !important;
+  }
+
+  .dci-catalogo .dci-nav-options {
+    margin-top: 24px;
+  }
+}
