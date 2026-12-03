@@ -331,7 +331,7 @@ if (errorAgentes) {
   return (
     <section className="dci-admin">
       <aside className="dci-admin-sidebar">
-        <div className="dci-side-heading"><strong>Portal DCI</strong><span>Administrador</span></div>
+        <div className="dci-side-heading"><strong>Portal</strong><span>Administrador</span></div>
         <p className="dci-side-label">Gestión</p>
 
         <nav aria-label="Secciones del panel">
