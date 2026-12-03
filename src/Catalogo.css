@@ -448,3 +448,33 @@ html:has(.dci-catalogo) { scroll-behavior: smooth; }
 @media(max-width:700px) { .dci-catalogo .dci-nav-options { width: 100%; padding: 12px; gap: 10px; } .dci-catalogo .dci-public-fields { grid-template-columns: repeat(2,minmax(0,1fr)); } .dci-catalogo .dci-public-nav { padding-inline: 14px; } }
 @media(max-width:420px) { .dci-catalogo .dci-public-fields { grid-template-columns: minmax(0,1fr); } }
 
+/* Buscador oscuro original, también en el catálogo. */
+.dci-catalogo .dci-public-cover .dci-public-filter {
+  background: linear-gradient(135deg, #101318ed, #202733ed);
+  color: #fff;
+  color-scheme: dark;
+  border: 1px solid #4086cd80;
+  border-radius: 22px;
+  box-shadow: 0 12px 32px #0003;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.dci-catalogo .dci-public-cover .dci-public-filter h2 {
+  color: #fff;
+  border-left: 3px solid #248bff;
+  padding-left: 16px;
+}
+.dci-catalogo .dci-public-cover .dci-public-filter label,
+.dci-catalogo .dci-public-cover .dci-location-status { color: #e3e7ed; }
+.dci-catalogo .dci-public-cover .dci-public-filter :is(input, select) {
+  background: #222831;
+  color: #f8fafc;
+  border-color: #68717e;
+}
+.dci-catalogo .dci-public-cover .dci-public-filter select option {
+  background: #222831;
+  color: #fff;
+}
+.dci-catalogo .dci-public-cover .dci-public-filter input::placeholder { color: #b7c0cd; }
+.dci-catalogo .dci-public-cover .dci-public-filter .dci-public-text-button { color: #d7e3f2; }
+.dci-catalogo .dci-public-cover .dci-public-filter .dci-public-text-button:hover { color: #fff; }
