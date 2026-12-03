@@ -577,3 +577,16 @@ html:has(.dci-catalogo) { scroll-behavior: smooth; }
     margin-top: 24px;
   }
 }
+
+@media (min-width: 1100px) {
+  .dci-catalogo .dci-nav-options {
+    margin-left: auto !important;
+    margin-right: auto !important;
+    margin-top: 24px;
+    width: fit-content;
+  }
+
+  .dci-catalogo .dci-public-nav-inner {
+    justify-content: center !important;
+  }
+}
