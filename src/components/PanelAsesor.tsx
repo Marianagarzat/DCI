@@ -205,7 +205,7 @@ function PanelAsesor({ uid }: { uid: string }) {
   return (
     <section className="dci-admin">
       <aside className="dci-admin-sidebar">
-        <div className="dci-side-heading"><strong>Portal DCI</strong><span>Asesor</span></div>
+        <div className="dci-side-heading"><strong>Portal</strong><span>Asesor</span></div>
         <p className="dci-side-label">Gestión</p>
 
         <nav aria-label="Secciones del panel">
