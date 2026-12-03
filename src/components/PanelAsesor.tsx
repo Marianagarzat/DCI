@@ -6,8 +6,20 @@ import './PanelAdmin.css'
 import './GestionPropiedades.css'
 import VentanaPropiedad from './VentanaPropiedad'
 
+
+const clasificaciones: Record<string, string> = {
+  vertical: 'Vivienda vertical', horizontal: 'Vivienda horizontal',
+  commercial: 'Comercial', land: 'Terreno'
+}
+
 type Casa = {
   id: string
+  property_code: string
+  classification: string | null
+  condition: string | null
+  delivery_stage: string | null
+  operation: string
+  type: string
   title: string
   description: string | null
   price: number
@@ -37,6 +49,8 @@ function PanelAsesor({ uid }: { uid: string }) {
   const [banos, setBanos] = useState('')
   const [estacionamientos, setEstacionamientos] = useState('')
   const [metros, setMetros] = useState('')
+  const [condicion, setCondicion] = useState('')
+  const [entrega, setEntrega] = useState('')
 
   const [loading, setLoading] = useState(false)
   const [guardando, setGuardando] = useState(false)
@@ -50,7 +64,7 @@ function PanelAsesor({ uid }: { uid: string }) {
     const { data, error } = await supabase
       .from('properties')
       .select(`
-        id, title, description, price,
+        id, property_code, classification, condition, delivery_stage, operation, type, title, description, price,
         city, zone, bedrooms, bathrooms,
         parking, area_m2, status, published
       `)
@@ -87,6 +101,8 @@ function PanelAsesor({ uid }: { uid: string }) {
     setBanos(String(casa.bathrooms ?? ''))
     setEstacionamientos(String(casa.parking ?? ''))
     setMetros(String(casa.area_m2 ?? ''))
+    setCondicion(casa.condition ?? '')
+    setEntrega(casa.delivery_stage ?? '')
 
     setMsg('')
   }
@@ -153,14 +169,15 @@ function PanelAsesor({ uid }: { uid: string }) {
         bedrooms: hab,
         bathrooms: ban,
         parking: est,
-        area_m2: area
+        area_m2: area,
+        ...(casas.find(c => c.id === id)?.operation === 'sale' ? { condition: condicion || null, delivery_stage: condicion === 'new' ? entrega || null : null } : {})
       })
       .eq('id', id)
       .eq('agent_id', uid)
       .select(`
         id, title, price, description,
         city, zone, bedrooms, bathrooms,
-        parking, area_m2
+        parking, area_m2, condition, delivery_stage, classification
       `)
       .maybeSingle()
 
@@ -230,19 +247,19 @@ function PanelAsesor({ uid }: { uid: string }) {
             <div><span>Publicadas</span><strong>{casas.filter(c => c.published).length}</strong></div>
             <div><span>Borradores</span><strong>{casas.filter(c => !c.published).length}</strong></div>
           </div>
-          <div className="dci-list-toolbar"><h3>Mis propiedades</h3><input aria-label="Buscar propiedad" placeholder="Buscar por nombre o zona" value={busqueda} onChange={e => setBusqueda(e.target.value)} /><select aria-label="Filtrar publicación" value={filtro} onChange={e => setFiltro(e.target.value)}><option value="todos">Todas</option><option value="publicadas">Publicadas</option><option value="borradores">Borradores</option></select></div>
+          <div className="dci-list-toolbar"><h3>Mis propiedades</h3><input aria-label="Buscar propiedad" placeholder="Buscar por código, nombre o zona" value={busqueda} onChange={e => setBusqueda(e.target.value)} /><select aria-label="Filtrar publicación" value={filtro} onChange={e => setFiltro(e.target.value)}><option value="todos">Todas</option><option value="publicadas">Publicadas</option><option value="borradores">Borradores</option></select></div>
           <div className="dci-compact-list dci-agent-list">
           <div className="dci-compact-row dci-compact-head"><span>Propiedad</span><span>Precio</span><span>Publicación</span><span>Acciones</span></div>
-          {casas.filter(c => [c.title,c.city,c.zone].filter(Boolean).join(' ').toLowerCase().includes(busqueda.toLowerCase()) && (filtro === 'todos' || (filtro === 'publicadas' && c.published) || (filtro === 'borradores' && !c.published))).map(casa => (
+          {casas.filter(c => [c.property_code,c.title,c.city,c.zone].filter(Boolean).join(' ').toLowerCase().includes(busqueda.toLowerCase()) && (filtro === 'todos' || (filtro === 'publicadas' && c.published) || (filtro === 'borradores' && !c.published))).map(casa => (
             <article key={casa.id} className="dci-compact-item"><div className="dci-compact-row">
-              <div><strong>{casa.title}</strong><small>{[casa.city,casa.zone].filter(Boolean).join(', ')}</small></div>
+              <div><strong>{casa.title}</strong><small>{casa.property_code} / {clasificaciones[casa.classification ?? ""] ?? "Sin clasificación"}</small><small>{[casa.city,casa.zone].filter(Boolean).join(', ')}</small></div>
               <span>{casa.price.toLocaleString('es-MX',{style:'currency',currency:'MXN'})}</span>
               <div><span className="dci-state">{casa.published ? 'Publicada' : 'Borrador'}</span><small>{({available:'Disponible',reserved:'Reservada',sold:'Vendida',rented:'Rentada'} as Record<string,string>)[casa.status] ?? casa.status}</small></div>
               <button type="button" onClick={() => editar(casa)}>Editar</button>
             </div></article>
           ))}
           </div>
-          {casas.filter(c => c.id === editando).map(casa => <VentanaPropiedad key={casa.id} titulo={casa.title} cerrar={() => setEditando(null)} bloqueado={guardando}>
+          {casas.filter(c => c.id === editando).map(casa => <VentanaPropiedad key={casa.id} titulo={`${casa.property_code} - ${casa.title}`} cerrar={() => setEditando(null)} bloqueado={guardando}>
             {msg && <p role="status">{msg}</p>}
                 <form className="dci-admin-property-form dci-property-edit-grid" onSubmit={(e) => guardar(e, casa.id)}>
                   
@@ -270,6 +287,9 @@ function PanelAsesor({ uid }: { uid: string }) {
                     />
                   </div>
 
+                  <div><label>Clasificación automática</label><p>{clasificaciones[casa.classification ?? ''] ?? 'Sin clasificación'}</p></div>
+                  {casa.operation === 'sale' && <div><label htmlFor="condicion">Condición</label><select id="condicion" value={condicion} onChange={e => { setCondicion(e.target.value); setEntrega('') }}><option value="">Sin especificar</option><option value="new">Nueva</option><option value="used">Usada</option></select></div>}
+                  {casa.operation === 'sale' && condicion === 'new' && <div><label htmlFor="entrega">Etapa de entrega</label><select id="entrega" value={entrega} onChange={e => setEntrega(e.target.value)}><option value="">Sin especificar</option><option value="presale">Preventa</option><option value="immediate">Entrega inmediata</option></select></div>}
                   <div className="dci-property-wide">
                     <label htmlFor="descripcion">Descripción</label>
                     <textarea
