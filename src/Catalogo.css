@@ -502,3 +502,15 @@ html:has(.dci-catalogo) { scroll-behavior: smooth; }
   border-radius: 0;
   background: #101010ed;
 }
+
+.dci-public-nav-inner {
+  border-radius: 999px;
+}
+
+.dci-public-brand {
+  border-radius: 0;
+}
+
+.dci-public-nav .dci-nav-contact {
+  border-radius: 999px;
+}
