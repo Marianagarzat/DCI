@@ -16,6 +16,10 @@ import './Portal.css'
 
 type Casa = {
   id: string
+  property_code: string
+  classification: string | null
+  condition: string | null
+  delivery_stage: string | null
   title: string
   description: string | null
   price: number
@@ -33,17 +37,29 @@ type Casa = {
   map_lng: number | null
 }
 
-const columnas = `id, title, description, price, city, zone, type, operation,
+const columnas = `id, property_code, classification, condition, delivery_stage, title, description, price, city, zone, type, operation,
           bedrooms, bathrooms, parking, area_m2, featured, old_price, map_lat, map_lng`
 
 const filtrosIniciales = {
   ciudad: '', zona: '', operacion: '', tipo: '',
-  precioMin: '', precioMax: '', orden: 'recientes'
+  clasificacion: '', condicion: '', entrega: '', precioMin: '', precioMax: '', orden: 'recientes'
 }
 
 const tipos: Record<string, string> = {
   house: 'Casa', apartment: 'Departamento', land: 'Terreno',
   commercial: 'Local comercial', office: 'Oficina'
+}
+
+const clasificaciones: Record<string, string> = { vertical: 'Vivienda vertical', horizontal: 'Vivienda horizontal', commercial: 'Comercial', land: 'Terreno' }
+const condiciones: Record<string, string> = { new: 'Nueva', used: 'Usada' }
+const entregas: Record<string, string> = { presale: 'Preventa', immediate: 'Entrega inmediata' }
+const tipoClase: Record<string, string> = { house: 'horizontal', apartment: 'vertical', commercial: 'commercial', office: 'commercial', land: 'land' }
+function opcion(q: URLSearchParams, campo: string, opciones: Record<string, string>) {
+  const v = q.get(campo) ?? ''
+  return Object.prototype.hasOwnProperty.call(opciones, v) ? v : ''
+}
+function datosComerciales(casa: Casa) {
+  return [casa.classification && clasificaciones[casa.classification], casa.condition && condiciones[casa.condition], casa.delivery_stage && entregas[casa.delivery_stage]].filter(Boolean).join(' / ')
 }
 
 function tieneReduccion(casa: Casa): boolean {
@@ -74,6 +90,9 @@ function filtrosDesdeUrl(): Filtros {
     ciudad: q.get('ciudad') ?? '', zona: q.get('zona') ?? '',
     operacion: operacion === 'venta' ? 'sale' : operacion === 'renta' ? 'rent' : '',
     tipo: Object.prototype.hasOwnProperty.call(tipos, tipo) ? tipo : '',
+    clasificacion: opcion(q, 'clasificacion', clasificaciones),
+    condicion: operacion === 'renta' ? '' : opcion(q, 'condicion', condiciones),
+    entrega: operacion === 'renta' || q.get('condicion') === 'used' ? '' : opcion(q, 'entrega', entregas),
     precioMin: q.get('precioMin') ?? '', precioMax: q.get('precioMax') ?? '',
     orden: orden === 'menor' || orden === 'mayor' ? orden : 'recientes'
   }
@@ -113,8 +132,41 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
   const [loading, setLoading] = useState(esCatalogo)
   const solicitud = useRef(0)
 
-  function cambiar(campo: keyof typeof filtrosIniciales, valor: string) {
-    setFiltros(prev => ({ ...prev, [campo]: valor }))
+  const [ubicaciones, setUbicaciones] = useState<{city: string; zone: string}[]>([])
+  const [ubicacionesError, setUbicacionesError] = useState(false)
+  const [ubicacionesCarga, setUbicacionesCarga] = useState(true)
+  useEffect(() => {
+    let vigente = true
+    async function cargarUbicaciones() {
+      try {
+        const filas: {city: string; zone: string}[] = []
+        for (let desde = 0; ; desde += 500) {
+          const { data, error } = await supabase.from('properties').select('city, zone')
+            .eq('published', true).in('status', ['available', 'reserved']).order('id').range(desde, desde + 499)
+          if (!vigente) return
+          if (error) throw error
+          filas.push(...(data ?? []))
+          if (!data || data.length < 500) break
+        }
+        if (vigente) setUbicaciones(filas)
+      } catch (error) { console.error(error); if (vigente) setUbicacionesError(true) }
+      finally { if (vigente) setUbicacionesCarga(false) }
+    }
+    void cargarUbicaciones()
+    return () => { vigente = false }
+  }, [])
+  const ciudades = [...new Set([...ubicaciones.map(u => u.city), filtros.ciudad].filter(Boolean))].sort((a,b) => a.localeCompare(b, 'es'))
+  const zonas = [...new Set([...ubicaciones.filter(u => !filtros.ciudad || u.city === filtros.ciudad).map(u => u.zone), filtros.zona].filter(Boolean))].sort((a,b) => a.localeCompare(b, 'es'))
+  function cambiar(campo: keyof Filtros, valor: string) {
+    setFiltros(prev => {
+      const next = { ...prev, [campo]: valor }
+      if (campo === 'ciudad') next.zona = ''
+      if (campo === 'clasificacion' && valor && tipoClase[next.tipo] !== valor) next.tipo = ''
+      if (campo === 'operacion' && valor === 'rent') { next.condicion = ''; next.entrega = '' }
+      if (campo === 'condicion' && valor !== 'new') next.entrega = ''
+      if (campo === 'entrega' && valor) next.condicion = 'new'
+      return next
+    })
   }
 
   const cargar = useCallback(async (f: typeof filtrosIniciales, mostrarInicio = false) => {
@@ -143,10 +195,13 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
         .in('status', ['available', 'reserved'])
 
       if (esDestacadas) consulta = consulta.eq('featured', true)
-      if (f.ciudad.trim()) consulta = consulta.ilike('city', `%${f.ciudad.trim()}%`)
-      if (f.zona.trim()) consulta = consulta.ilike('zone', `%${f.zona.trim()}%`)
+      if (f.ciudad.trim()) consulta = consulta.eq('city', f.ciudad)
+      if (f.zona.trim()) consulta = consulta.eq('zone', f.zona)
       if (f.operacion) consulta = consulta.eq('operation', f.operacion)
       if (f.tipo) consulta = consulta.eq('type', f.tipo)
+      if (f.clasificacion) consulta = consulta.eq('classification', f.clasificacion)
+      if (f.condicion) consulta = consulta.eq('condition', f.condicion)
+      if (f.entrega) consulta = consulta.eq('delivery_stage', f.entrega)
       if (min !== null) consulta = consulta.gte('price', min)
       if (max !== null) consulta = consulta.lte('price', max)
 
@@ -236,7 +291,7 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
                 </div>
                 <div className="dci-public-card-body">
                   <div className="dci-card-top"><span className="dci-card-operation">{casa.operation === 'sale' ? 'En venta' : 'En renta'}</span><p className="dci-public-price">{moneda(casa.price)} <small>MXN</small></p></div>
-                  <span className="dci-public-type">{tipos[casa.type] ?? casa.type}</span>
+                  <span className="dci-public-type">{tipos[casa.type] ?? casa.type}</span><span className="dci-property-code">{casa.property_code}</span>{datosComerciales(casa) && <p className="dci-commercial-data">{datosComerciales(casa)}</p>}
                   <h3>{casa.title}</h3>
                   <p className="dci-public-location">{[casa.city, casa.zone].filter(Boolean).join(', ') || 'Ubicación no especificada'}</p>
                   {rebaja && <div className="dci-public-reduction">
@@ -312,19 +367,24 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
             <button type="button" className="dci-public-text-button" onClick={limpiar} disabled={loading}>Limpiar filtros</button>
           </div>
           <div className="dci-public-fields">
-            <div><label htmlFor="buscar-ciudad">Ciudad</label><input id="buscar-ciudad" value={filtros.ciudad} onChange={e => cambiar('ciudad', e.target.value)} placeholder="Ej. Monterrey" /></div>
-            <div><label htmlFor="buscar-zona">Zona o colonia</label><input id="buscar-zona" value={filtros.zona} onChange={e => cambiar('zona', e.target.value)} placeholder="Ej. Valle Oriente" /></div>
+            <div><label htmlFor="buscar-ciudad">Ciudad</label><select id="buscar-ciudad" value={filtros.ciudad} onChange={e => cambiar('ciudad', e.target.value)}><option value="">Todas las ciudades</option>{ciudades.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
+            <div><label htmlFor="buscar-zona">Zona o colonia</label><select id="buscar-zona" value={filtros.zona} onChange={e => cambiar('zona', e.target.value)}><option value="">Todas las zonas</option>{zonas.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
             <div><label htmlFor="buscar-operacion">Operación</label><select id="buscar-operacion" value={filtros.operacion} onChange={e => cambiar('operacion', e.target.value)}><option value="">Venta y renta</option><option value="sale">Venta</option><option value="rent">Renta</option></select></div>
-            <div><label htmlFor="buscar-tipo">Tipo de inmueble</label><select id="buscar-tipo" value={filtros.tipo} onChange={e => cambiar('tipo', e.target.value)}><option value="">Todos los tipos</option>{Object.entries(tipos).map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}</select></div>
-            <div><label htmlFor="precio-min">Precio mínimo (MXN)</label><input id="precio-min" type="number" min="0" value={filtros.precioMin} onChange={e => cambiar('precioMin', e.target.value)} placeholder="Sin mínimo" /></div>
-            <div><label htmlFor="precio-max">Precio máximo (MXN)</label><input id="precio-max" type="number" min="1" value={filtros.precioMax} onChange={e => cambiar('precioMax', e.target.value)} placeholder="Sin máximo" /></div>
+            <div><label htmlFor="buscar-tipo">Tipo de inmueble</label><select id="buscar-tipo" value={filtros.tipo} onChange={e => cambiar('tipo', e.target.value)}><option value="">Todos los tipos</option>{Object.entries(tipos).filter(([valor]) => !filtros.clasificacion || tipoClase[valor] === filtros.clasificacion).map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}</select></div>
+            <div><label htmlFor="buscar-clase">Clasificación</label><select id="buscar-clase" value={filtros.clasificacion} onChange={e => cambiar('clasificacion', e.target.value)}><option value="">Todas</option>{Object.entries(clasificaciones).map(([v,n]) => <option key={v} value={v}>{n}</option>)}</select></div>
+            {filtros.operacion !== 'rent' && <div><label htmlFor="buscar-condicion">Condición</label><select id="buscar-condicion" value={filtros.condicion} onChange={e => cambiar('condicion', e.target.value)}><option value="">Nueva y usada</option>{Object.entries(condiciones).map(([v,n]) => <option key={v} value={v}>{n}</option>)}</select></div>}
+            {filtros.operacion !== 'rent' && filtros.condicion !== 'used' && <div><label htmlFor="buscar-entrega">Etapa del proyecto</label><select id="buscar-entrega" value={filtros.entrega} onChange={e => cambiar('entrega', e.target.value)}><option value="">Todas</option>{Object.entries(entregas).map(([v,n]) => <option key={v} value={v}>{n}</option>)}</select></div>}
+            <div><label htmlFor="precio-min">Precio min. (MXN)</label><input id="precio-min" type="number" min="0" value={filtros.precioMin} onChange={e => cambiar('precioMin', e.target.value)} placeholder="Sin mínimo" /></div>
+            <div><label htmlFor="precio-max">Precio max. (MXN)</label><input id="precio-max" type="number" min="1" value={filtros.precioMax} onChange={e => cambiar('precioMax', e.target.value)} placeholder="Sin máximo" /></div>
             <button className="dci-public-button dci-search-button" type="submit" disabled={loading}>
               <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
               {loading ? 'Buscando…' : 'Buscar propiedades'}
             </button>
           </div>
           <div className="dci-search-sort"><label htmlFor="buscar-orden">Ordenar por</label><select id="buscar-orden" value={filtros.orden} onChange={e => cambiar('orden', e.target.value)}><option value="recientes">Más recientes</option><option value="menor">Menor precio</option><option value="mayor">Mayor precio</option></select></div>
-          {!esCatalogo && msg && <p className="dci-public-notice dci-home-error" role="alert">{msg}</p>}
+                     {ubicacionesCarga && <p className="dci-location-status" role="status">Cargando ciudades y zonas...</p>}
+           {ubicacionesError && <p className="dci-location-status" role="status">No se pudieron cargar las ubicaciones. Puedes buscar con los demás filtros.</p>}
+{!esCatalogo && msg && <p className="dci-public-notice dci-home-error" role="alert">{msg}</p>}
         </form>
         </div>
       </div>
@@ -426,12 +486,12 @@ function Navegacion({ pagina, operacion = '' }: { pagina: 'inicio' | 'catalogo' 
     <header className="dci-public-nav">
       <div className="dci-public-nav-inner">
         <a className="dci-public-brand" href="/" aria-label="DCI Distrito Center Inmuebles, inicio"><img className="dci-brand-image" src={logo} alt="Distrito Center Inmuebles" width="792" height="233" /></a>
-        <nav ref={nav} aria-label="Navegación principal">
+        <div className="dci-nav-options"><nav ref={nav} aria-label="Navegación principal">
           <a className={pagina === 'inicio' ? 'dci-nav-active' : ''} href="/">Inicio</a>
           {(['venta', 'renta'] as const).map(op => <div className="dci-menu" key={op}>
             <button type="button" className={pagina === 'catalogo' && operacion === (op === 'venta' ? 'sale' : 'rent') ? 'dci-nav-active' : ''} aria-expanded={abierto === op} aria-controls={`menu-${op}`} onClick={() => setAbierto(v => v === op ? '' : op)}>Propiedades en {op} <span aria-hidden="true">▾</span></button>
             {abierto === op && <div className="dci-dropdown" id={`menu-${op}`}>
-              <div><strong>Residencial</strong>{['house','apartment','land'].map(t => <a key={t} href={`/catalogo?operacion=${op}&tipo=${t}`}>{tipos[t]}</a>)}</div>
+              <div><strong>Residencial</strong>{op === 'venta' && <><a href="/catalogo?operacion=venta&clasificacion=vertical">Vivienda vertical</a><a href="/catalogo?operacion=venta&clasificacion=horizontal">Vivienda horizontal</a></>}{['house','apartment','land'].map(t => <a key={t} href={`/catalogo?operacion=${op}&tipo=${t}`}>{tipos[t]}</a>)}</div>
               <div><strong>Comercial</strong>{['commercial','office'].map(t => <a key={t} href={`/catalogo?operacion=${op}&tipo=${t}`}>{tipos[t]}</a>)}</div>
               <a className="dci-dropdown-all" href={`/catalogo?operacion=${op}`}>Ver todas en {op} →</a>
             </div>}
@@ -440,7 +500,7 @@ function Navegacion({ pagina, operacion = '' }: { pagina: 'inicio' | 'catalogo' 
           <a href="/destacadas" className={pagina === 'destacadas' ? 'dci-nav-active' : ''}>Destacadas</a>
           <a href="/#nosotros">Nosotros</a>
         </nav>
-        <a className="dci-nav-contact" href="#contacto">Contáctanos</a>
+        <a className="dci-nav-contact" href="#contacto">Contáctanos</a></div>
       </div>
     </header>
   )
@@ -521,14 +581,14 @@ function FichaPropiedad({ id }: { id: string }) {
             <aside className="dci-property-side" aria-label="Contacto inmobiliario">
               <div className="dci-property-panel">          <header className="dci-property-heading">
             <div><span className="dci-card-operation">{casa.operation === 'sale' ? 'En venta' : 'En renta'}</span>
-              <h1>{casa.title}</h1><p>{[casa.zone, casa.city].filter(Boolean).join(', ') || 'Ubicación no especificada'}</p></div>
+              <h1>{casa.title}</h1><p className="dci-property-code">{casa.property_code}</p>{datosComerciales(casa) && <p className="dci-commercial-data">{datosComerciales(casa)}</p>}<p>{[casa.zone, casa.city].filter(Boolean).join(', ') || 'Ubicación no especificada'}</p></div>
             <div className="dci-property-price"><span>Precio {casa.operation === 'rent' ? 'de renta' : 'de venta'}</span>
               {rebaja && anterior !== null && <div className="dci-public-reduction"><span className="dci-public-old-price">Antes: <del>{moneda(anterior)}</del></span><span className="dci-public-discount">−{((anterior-casa.price)/anterior*100).toLocaleString('es-MX', { maximumFractionDigits: 2 })}%</span></div>}
               <p className="dci-public-price">{moneda(casa.price)} <small>MXN</small></p></div>
           </header>
                 <div className="dci-property-facts">
                   {[[casa.bedrooms, 'Habitaciones'], [casa.bathrooms, 'Baños'], [casa.parking, 'Estacionamientos'], [casa.area_m2, 'Superficie (m²)']].map(([valor, etiqueta]) => <div key={etiqueta}><strong>{valor ?? '—'}</strong><span>{etiqueta}</span></div>)}
-                </div><a className="dci-public-button dci-enquire" href="#solicitud">Solicitar información</a><a className="dci-company-wa" href={`${whatsappDCI}?text=${encodeURIComponent(`Hola, me interesa la propiedad ${casa.title}.`)}`} target="_blank" rel="noopener noreferrer">WhatsApp de la inmobiliaria</a><h2>¿Te interesa esta propiedad?</h2><p>Solicita más información a nuestro equipo.</p>
+                </div><a className="dci-public-button dci-enquire" href="#solicitud">Solicitar información</a><a className="dci-company-wa" href={`${whatsappDCI}?text=${encodeURIComponent(`Hola, me interesa la propiedad ${casa.property_code} - ${casa.title}.`)}`} target="_blank" rel="noopener noreferrer">WhatsApp de la inmobiliaria</a><h2>¿Te interesa esta propiedad?</h2><p>Solicita más información a nuestro equipo.</p>
                 <AsesorPublico key={casa.id} propiedadId={casa.id} titulo={casa.title} />
                 <div id="solicitud" className="dci-public-contact"><FormularioContacto key={casa.id} propiedadId={casa.id} /></div>
               </div>
