@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import './PanelProspectos.css'
 
-type Estado = 'new' | 'contacted' | 'qualified' | 'closed'
+type Estado = 'new' | 'follow_up' | 'appointment' | 'visit' | 'negotiation' | 'sold' | 'lost'
 
 const origenes = {
   website: 'Página web', whatsapp: 'WhatsApp', phone: 'Llamada telefónica',
@@ -14,6 +14,12 @@ type Origen = keyof typeof origenes
 
 type Propiedad = {
   title: string
+  property_code: string
+}
+
+function nombrePropiedad(valor: Propiedad | Propiedad[] | null) {
+  const p = Array.isArray(valor) ? valor[0] : valor
+  return p ? [p.property_code, p.title].filter(Boolean).join(" - ") : undefined
 }
 
 type Asesor = {
@@ -36,10 +42,13 @@ type Prospecto = {
 }
 
 const estados: { valor: Estado; nombre: string }[] = [
-  { valor: 'new', nombre: 'Nuevo' },
-  { valor: 'contacted', nombre: 'Contactado' },
-  { valor: 'qualified', nombre: 'Calificado' },
-  { valor: 'closed', nombre: 'Cerrado' }
+  { valor: 'new', nombre: 'Contacto inicial' },
+  { valor: 'follow_up', nombre: 'Seguimiento' },
+  { valor: 'appointment', nombre: 'Cita' },
+  { valor: 'visit', nombre: 'Visita' },
+  { valor: 'negotiation', nombre: 'Negociación' },
+  { valor: 'sold', nombre: 'Vendido' },
+  { valor: 'lost', nombre: 'Descartado / Perdido' }
 ]
 
 type Props = {
@@ -61,7 +70,7 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
   const [seleccion, setSeleccion] = useState<string | null>(null)
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState('')
-  const visibles = prospectos.filter(p => (!filtro || p.status === filtro) && [p.name, p.email, p.phone, Array.isArray(p.properties) ? p.properties[0]?.title : p.properties?.title].some(v => (v ?? '').toLowerCase().includes(busqueda.trim().toLowerCase())))
+  const visibles = prospectos.filter(p => (!filtro || p.status === filtro) && [p.name, p.email, p.phone, nombrePropiedad(p.properties)].some(v => (v ?? '').toLowerCase().includes(busqueda.trim().toLowerCase())))
   const ocupado = cargando || actualizando !== null || guardandoNotas !== null || asignando !== null
   const pendientes = prospectos.some(p => (borradores[p.id] ?? '').trim() !== (p.notes ?? '') || (elegidos[p.id] ?? '') !== (p.agent_id ?? ''))
 
@@ -83,7 +92,7 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
         notes,
         agent_id,
         created_at,
-        properties(title)
+        properties(title, property_code)
       `)
       .order('created_at', { ascending: false })
       .limit(50)
@@ -298,15 +307,13 @@ export default function PanelProspectos({ esAdmin = true }: Props) {
       {!cargando && <>
         <div className="dci-list-toolbar"><input aria-label="Buscar prospectos" placeholder="Buscar por nombre, contacto o propiedad" value={busqueda} onChange={e => setBusqueda(e.target.value)} /><select aria-label="Filtrar estado" value={filtro} onChange={e => setFiltro(e.target.value)}><option value="">Todos los estados</option>{estados.map(e => <option key={e.valor} value={e.valor}>{e.nombre}</option>)}</select></div>
         <div className="dci-list-scroll"><table className="dci-list-table"><thead><tr><th>Cliente</th><th>Contacto</th><th>Propiedad</th><th>Estado</th>{esAdmin && <th>Asesor</th>}<th>Acciones</th></tr></thead><tbody>
-        {visibles.map(p => <tr key={p.id}><td><strong>{p.name}</strong><small>{origenes[p.source] ?? p.source}</small></td><td>{p.phone || p.email || 'Sin contacto'}</td><td>{(Array.isArray(p.properties) ? p.properties[0]?.title : p.properties?.title) ?? 'Sin propiedad visible'}</td><td><span className="dci-list-status">{estados.find(e => e.valor === p.status)?.nombre ?? p.status}</span></td>{esAdmin && <td>{asesores.find(a => a.id === p.agent_id)?.name ?? (p.agent_id ? 'Asesor no disponible' : 'Sin asignar')}</td>}<td><button type="button" disabled={ocupado || mostrarNuevo} onClick={() => {setSeleccion(p.id); setError(''); setMensaje('')}}>Gestionar</button></td></tr>)}
+        {visibles.map(p => <tr key={p.id}><td><strong>{p.name}</strong><small>{origenes[p.source] ?? p.source}</small></td><td>{p.phone || p.email || 'Sin contacto'}</td><td>{(nombrePropiedad(p.properties)) ?? 'Sin propiedad visible'}</td><td><span className="dci-list-status">{estados.find(e => e.valor === p.status)?.nombre ?? p.status}</span></td>{esAdmin && <td>{asesores.find(a => a.id === p.agent_id)?.name ?? (p.agent_id ? 'Asesor no disponible' : 'Sin asignar')}</td>}<td><button type="button" disabled={ocupado || mostrarNuevo} onClick={() => {setSeleccion(p.id); setError(''); setMensaje('')}}>Gestionar</button></td></tr>)}
         </tbody></table>{visibles.length === 0 && <p className="dci-list-empty">No hay resultados.</p>}</div>
       </>}
       <div className="dci-crm-grid">
 
       {!mostrarNuevo && !cargando && prospectos.filter(p => p.id === seleccion).map((p) => {
-        const propiedad = Array.isArray(p.properties)
-          ? p.properties[0]?.title
-          : p.properties?.title
+        const propiedad = nombrePropiedad(p.properties)
 
         return (
           <Ventana key={p.id} titulo={p.name} cerrar={() => { if (ocupado) return; setSeleccion(null) }}>
@@ -458,7 +465,7 @@ function NuevoProspecto({ esAdmin, onCancelar, onCreado }: NuevoProps) {
   const [propiedad, setPropiedad] = useState('')
   const [asesor, setAsesor] = useState('')
   const [notas, setNotas] = useState('')
-  const [propiedades, setPropiedades] = useState<{ id: string; title: string }[]>([])
+  const [propiedades, setPropiedades] = useState<{ id: string; title: string; property_code: string }[]>([])
   const [agentes, setAgentes] = useState<Asesor[]>([])
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
@@ -473,7 +480,7 @@ function NuevoProspecto({ esAdmin, onCancelar, onCreado }: NuevoProps) {
         const { data: sesion, error: errorSesion } = await supabase.auth.getUser()
         if (errorSesion || !sesion.user) throw new Error('Inicia sesión nuevamente.')
 
-        let consulta = supabase.from('properties').select('id, title')
+        let consulta = supabase.from('properties').select('id, title, property_code')
         // El catálogo público también es visible para asesores; aquí solo
         // ofrecemos sus inmuebles asignados, tal como exige la función SQL.
         if (!esAdmin) consulta = consulta.eq('agent_id', sesion.user.id)
@@ -551,7 +558,7 @@ function NuevoProspecto({ esAdmin, onCancelar, onCreado }: NuevoProps) {
           </select></label>
           <label>Propiedad de interés (opcional)<select value={propiedad} disabled={cargando} onChange={e => setPropiedad(e.target.value)}>
             <option value="">Sin propiedad específica</option>
-            {propiedades.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
+            {propiedades.map(p => <option key={p.id} value={p.id}>{p.property_code} - {p.title}</option>)}
           </select><small>Hasta 100 propiedades {esAdmin ? 'del inventario' : 'asignadas a ti'}.</small></label>
           {esAdmin ? <label>Asesor responsable<select value={asesor} disabled={cargando} onChange={e => setAsesor(e.target.value)}>
             <option value="">Sin asignar</option>
