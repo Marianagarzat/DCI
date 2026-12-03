@@ -534,3 +534,29 @@ html:has(.dci-catalogo) { scroll-behavior: smooth; }
 .dci-catalogo .dci-public-nav .dci-nav-options {
   border-radius: 999px !important;
 }
+
+@media (min-width: 1100px) {
+  .dci-catalogo .dci-public-cover {
+    position: relative;
+  }
+
+  .dci-catalogo .dci-public-nav,
+  .dci-catalogo .dci-public-nav-inner {
+    position: static !important;
+  }
+
+  .dci-catalogo .dci-public-brand {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    background: #000;
+    z-index: 20;
+  }
+
+  .dci-catalogo .dci-nav-options {
+    margin-left: auto;
+    border-radius: 999px !important;
+  }
+}
