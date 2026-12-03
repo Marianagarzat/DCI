@@ -590,3 +590,9 @@ html:has(.dci-catalogo) { scroll-behavior: smooth; }
     justify-content: center !important;
   }
 }
+
+@media (min-width: 1100px) {
+  .dci-catalogo .dci-nav-options {
+    margin-top: 45px !important;
+  }
+}
