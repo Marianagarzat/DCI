@@ -514,3 +514,23 @@ html:has(.dci-catalogo) { scroll-behavior: smooth; }
 .dci-public-nav .dci-nav-contact {
   border-radius: 999px;
 }
+
+/* Menú redondeado */
+.dci-catalogo .dci-public-nav nav {
+  border-radius: 999px !important;
+}
+
+/* Botón de contacto redondeado */
+.dci-catalogo .dci-nav-contact {
+  border-radius: 999px !important;
+}
+
+/* Logo rectangular */
+.dci-catalogo .dci-public-brand {
+  border-radius: 0 !important;
+  background: #000;
+}
+
+.dci-catalogo .dci-public-nav .dci-nav-options {
+  border-radius: 999px !important;
+}
