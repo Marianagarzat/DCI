@@ -8,6 +8,7 @@ import PanelAsesores from './PanelAsesores'
 import './PanelAdmin.css'
 import './GestionPropiedades.css'
 import VentanaPropiedad from './VentanaPropiedad'
+import DatosPropiedad from './DatosPropiedad'
 
 
 const clasificaciones: Record<string, string> = {
@@ -47,6 +48,7 @@ function PanelAdmin() {
   const [filtro, setFiltro] = useState('todos')
   const [abierta, setAbierta] = useState<string | null>(null)
   const [pestana, setPestana] = useState('publicacion')
+  const [guardandoExtra, setGuardandoExtra] = useState(false)
   const [mostrar, setMostrar] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [precio, setPrecio] = useState('')
@@ -553,9 +555,9 @@ if (errorAgentes) {
 <span>{asesores.find(a => a.id === casa.agent_id)?.name ?? (casa.agent_id ? 'Asignado' : 'Sin asignar')}</span>
 <button type="button" aria-expanded={abierta === casa.id} onClick={() => { setAbierta(casa.id); setPestana('publicacion'); setCondicion(casa.condition ?? ''); setEntrega(casa.delivery_stage ?? ''); setMsg('') }}>Gestionar</button>
 </div>
-{abierta === casa.id && <VentanaPropiedad titulo={`${casa.property_code} - ${casa.title}`} cerrar={() => setAbierta(null)} bloqueado={guardandoDatos || publicando !== null || destacando !== null || asignando !== null}>
+{abierta === casa.id && <VentanaPropiedad titulo={`${casa.property_code} - ${casa.title}`} cerrar={() => setAbierta(null)} bloqueado={guardandoExtra || guardandoDatos || publicando !== null || destacando !== null || asignando !== null}>
               <div className="dci-property-tabs" aria-label="Secciones de gestión">
-                {Object.entries({publicacion:'Publicación', datos:'Clasificación', asesor:'Asesor', ubicacion:'Ubicación', fotos:'Fotografías', video:'Video'}).map(([id, nombre]) => <button key={id} type="button" aria-pressed={pestana === id} onClick={() => setPestana(id)}>{nombre}</button>)}
+                {Object.entries({publicacion:'Publicación', datos:'Clasificación', caracteristicas:'Características', asesor:'Asesor', ubicacion:'Ubicación', fotos:'Fotografías', video:'Video'}).map(([id, nombre]) => <button key={id} type="button" aria-pressed={pestana === id} disabled={guardandoExtra} onClick={() => setPestana(id)}>{nombre}</button>)}
               </div>
               {msg && <p role="status">{msg}</p>}
               <div hidden={pestana !== 'publicacion'} className="dci-property-options">
@@ -598,6 +600,7 @@ if (errorAgentes) {
                   <div className="dci-property-wide"><button type="submit" disabled={guardandoDatos}>{guardandoDatos ? 'Guardando...' : 'Guardar clasificación'}</button></div></> : <p>La condición y etapa se configuran para propiedades en venta.</p>}
                 </form>
               </div>
+              {pestana === 'caracteristicas' && <DatosPropiedad propiedadId={casa.id} incluirBasicos alGuardarEstado={setGuardandoExtra} />}
               <div hidden={pestana !== 'asesor'} className="dci-property-assignment">
                 <label htmlFor={`asesor-${casa.id}`}>
                   Asesor responsable
