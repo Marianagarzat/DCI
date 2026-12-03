@@ -478,3 +478,27 @@ html:has(.dci-catalogo) { scroll-behavior: smooth; }
 .dci-catalogo .dci-public-cover .dci-public-filter input::placeholder { color: #b7c0cd; }
 .dci-catalogo .dci-public-cover .dci-public-filter .dci-public-text-button { color: #d7e3f2; }
 .dci-catalogo .dci-public-cover .dci-public-filter .dci-public-text-button:hover { color: #fff; }
+
+/* Encabezado rectangular y logo blanco sobre negro. */
+.dci-catalogo .dci-public-nav .dci-public-brand {
+  background: #000;
+  border: 0;
+  border-radius: 0;
+  padding: 12px 18px;
+  color: #fff;
+  box-shadow: none;
+}
+.dci-catalogo .dci-public-nav .dci-brand-image {
+  filter: grayscale(1);
+  mix-blend-mode: screen;
+}
+.dci-catalogo .dci-public-nav .dci-nav-options {
+  border-radius: 0;
+}
+.dci-catalogo .dci-public-nav .dci-nav-contact {
+  border-radius: 0;
+}
+.dci-catalogo .dci-public-cover .dci-public-filter {
+  border-radius: 0;
+  background: #101010ed;
+}
