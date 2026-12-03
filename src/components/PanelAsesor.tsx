@@ -5,6 +5,7 @@ import PanelProspectos from './PanelProspectos'
 import './PanelAdmin.css'
 import './GestionPropiedades.css'
 import VentanaPropiedad from './VentanaPropiedad'
+import DatosPropiedad from './DatosPropiedad'
 
 
 const clasificaciones: Record<string, string> = {
@@ -37,6 +38,8 @@ function PanelAsesor({ uid }: { uid: string }) {
   const [seccion, setSeccion] = useState<'propiedades' | 'prospectos'>('propiedades')
   const [casas, setCasas] = useState<Casa[]>([])
   const [editando, setEditando] = useState<string | null>(null)
+  const [pestana, setPestana] = useState('general')
+  const [guardandoExtra, setGuardandoExtra] = useState(false)
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState('todos')
 
@@ -91,6 +94,7 @@ function PanelAsesor({ uid }: { uid: string }) {
   // abrir el formulario con los datos actuales
   function editar(casa: Casa) {
     setEditando(casa.id)
+    setPestana('general')
 
     setTitulo(casa.title)
     setPrecio(String(casa.price))
@@ -261,9 +265,11 @@ function PanelAsesor({ uid }: { uid: string }) {
             </div></article>
           ))}
           </div>
-          {casas.filter(c => c.id === editando).map(casa => <VentanaPropiedad key={casa.id} titulo={`${casa.property_code} - ${casa.title}`} cerrar={() => setEditando(null)} bloqueado={guardando}>
+          {casas.filter(c => c.id === editando).map(casa => <VentanaPropiedad key={casa.id} titulo={`${casa.property_code} - ${casa.title}`} cerrar={() => setEditando(null)} bloqueado={guardando || guardandoExtra}>
             {msg && <p role="status">{msg}</p>}
-                <form className="dci-admin-property-form dci-property-edit-grid" onSubmit={(e) => guardar(e, casa.id)}>
+                <div className="dci-property-tabs"><button type="button" aria-pressed={pestana === 'general'} disabled={guardando || guardandoExtra} onClick={() => setPestana('general')}>Datos generales</button><button type="button" aria-pressed={pestana === 'extra'} disabled={guardando || guardandoExtra} onClick={() => setPestana('extra')}>Características</button></div>
+                {pestana === 'extra' && <DatosPropiedad propiedadId={casa.id} uid={uid} alGuardarEstado={setGuardandoExtra} />}
+                <div hidden={pestana !== 'general'}><form className="dci-admin-property-form dci-property-edit-grid" onSubmit={(e) => guardar(e, casa.id)}>
                   
 
                   <div>
@@ -383,7 +389,7 @@ function PanelAsesor({ uid }: { uid: string }) {
                   >
                     Cancelar
                   </button>
-                </form>
+                </form></div>
           </VentanaPropiedad>)}
         </div>
 
