@@ -1,3 +1,4 @@
+import FichaInterna from './FichaInterna'
 import FiltrosInventario, { filtrosVacios, type Filtros } from './FiltrosInventario'
 import { tipos, clasificaciones, tiposActivos, tipoClase } from '../lib/tiposPropiedad'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
@@ -39,6 +40,7 @@ type Asesor = {
 
 function PanelAdmin() {
   const [seccion, setSeccion] = useState<'inventario' | 'prospectos' | 'asesores'>('inventario')
+  const [detalle, setDetalle] = useState<string | null>(null)
   const [casas, setCasas] = useState<Casa[]>([])
   const [asesores, setAsesores] = useState<Asesor[]>([])
 
@@ -571,8 +573,9 @@ if (errorAgentes) {
 <span>{casa.price.toLocaleString('es-MX',{style:'currency',currency:'MXN'})}</span>
 <div><span className="dci-state">{casa.published ? 'Publicada' : 'Borrador'}</span><small>{({available:'Disponible',reserved:'Reservada',sold:'Vendida',rented:'Rentada'} as Record<string,string>)[casa.status] ?? casa.status}{casa.featured ? ' / Destacada' : ''}</small></div>
 <span>{asesores.find(a => a.id === casa.agent_id)?.name ?? (casa.agent_id ? 'Asignado' : 'Sin asignar')}</span>
-<button type="button" aria-expanded={abierta === casa.id} onClick={() => { setAbierta(casa.id); setPestana('publicacion'); setCondicion(casa.condition ?? ''); setEntrega(casa.delivery_stage ?? ''); setMsg('') }}>Gestionar</button>
+<div className="dci-ficha-row-actions"><button type="button" onClick={() => setDetalle(casa.id)}>Ver detalles</button><button type="button" aria-expanded={abierta === casa.id} onClick={() => { setAbierta(casa.id); setPestana('publicacion'); setCondicion(casa.condition ?? ''); setEntrega(casa.delivery_stage ?? ''); setMsg('') }}>Gestionar</button></div>
 </div>
+{detalle === casa.id && <FichaInterna propiedadId={casa.id} asesor={asesores.find(a => a.id === casa.agent_id)?.name ?? (casa.agent_id ? 'Asignado' : 'Sin asignar')} cerrar={() => setDetalle(null)} gestionar={() => { setDetalle(null); setAbierta(casa.id); setPestana('publicacion'); setCondicion(casa.condition ?? ''); setEntrega(casa.delivery_stage ?? ''); setMsg('') }} />}
 {abierta === casa.id && <VentanaPropiedad titulo={`${casa.property_code} - ${casa.title}`} cerrar={() => { setAbierta(null); void cargar() }} bloqueado={guardandoExtra || guardandoDatos || publicando !== null || destacando !== null || asignando !== null}>
               <div className="dci-property-tabs" aria-label="Secciones de gestión">
                 {Object.entries({publicacion:'Publicación', datos:'Clasificación', caracteristicas:'Características', asesor:'Asesor', ubicacion:'Ubicación', fotos:'Fotografías', video:'Video'}).map(([id, nombre]) => <button key={id} type="button" aria-pressed={pestana === id} disabled={guardandoExtra} onClick={() => setPestana(id)}>{nombre}</button>)}

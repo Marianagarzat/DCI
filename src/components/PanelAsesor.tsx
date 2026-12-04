@@ -1,3 +1,4 @@
+import FichaInterna from './FichaInterna'
 import FiltrosInventario, { filtrosVacios, type Filtros } from './FiltrosInventario'
 import { tipos, clasificaciones } from '../lib/tiposPropiedad'
 
@@ -34,6 +35,7 @@ type Casa = {
 
 function PanelAsesor({ uid }: { uid: string }) {
   const [seccion, setSeccion] = useState<'propiedades' | 'prospectos'>('propiedades')
+  const [detalle, setDetalle] = useState<string | null>(null)
   const [casas, setCasas] = useState<Casa[]>([])
   const [editando, setEditando] = useState<string | null>(null)
   const [pestana, setPestana] = useState('general')
@@ -285,8 +287,8 @@ function PanelAsesor({ uid }: { uid: string }) {
               <div><strong>{casa.title}</strong><small>{casa.property_code} / {tipos[casa.type] ?? casa.type} / {clasificaciones[casa.classification ?? ""] ?? "Sin clasificación"}</small><small>{[casa.city,casa.zone].filter(Boolean).join(', ')}</small></div>
               <span>{casa.price.toLocaleString('es-MX',{style:'currency',currency:'MXN'})}</span>
               <div><span className="dci-state">{casa.published ? 'Publicada' : 'Borrador'}</span><small>{({available:'Disponible',reserved:'Reservada',sold:'Vendida',rented:'Rentada'} as Record<string,string>)[casa.status] ?? casa.status}</small></div>
-              <button type="button" onClick={() => editar(casa)}>Editar</button>
-            </div></article>
+              <div className="dci-ficha-row-actions"><button type="button" onClick={() => setDetalle(casa.id)}>Ver detalles</button><button type="button" onClick={() => editar(casa)}>Editar</button></div>
+            </div>{detalle === casa.id && <FichaInterna propiedadId={casa.id} uid={uid} cerrar={() => setDetalle(null)} gestionar={() => { setDetalle(null); editar(casa) }} />}</article>
           ))}
           </div>
 <div className="dci-inv-pages"><button type="button" disabled={loading || pagina === 0} onClick={() => setPagina(p => p - 1)}>Anterior</button><span>Página {pagina + 1} de {Math.max(1, Math.ceil(total / porPagina))}</span><button type="button" disabled={loading || (pagina + 1) * porPagina >= total} onClick={() => setPagina(p => p + 1)}>Siguiente</button></div>
