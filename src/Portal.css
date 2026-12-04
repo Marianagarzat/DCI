@@ -77,3 +77,38 @@ body:has(.dci-portal) { margin:0; display:block; background:#f5f5f5; }
   .dci-portal .dci-admin-catalogo { margin-top: 0; }
 }
 
+/* Acciones del inventario */
+.dci-portal .dci-compact-row > :last-child {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.dci-portal .dci-compact-row button {
+  white-space: nowrap !important;
+  width: auto !important;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 0 !important;
+}
+
+@media (min-width: 1101px) {
+  .dci-portal .dci-compact-row {
+    grid-template-columns:
+      minmax(180px, 2fr)
+      minmax(100px, 1fr)
+      minmax(110px, 1fr)
+      minmax(110px, 1fr)
+      minmax(210px, auto);
+  }
+
+  .dci-portal .dci-agent-list .dci-compact-row {
+    grid-template-columns:
+      minmax(180px, 2fr)
+      minmax(100px, 1fr)
+      minmax(110px, 1fr)
+      minmax(210px, auto);
+  }
+}
