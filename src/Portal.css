@@ -112,3 +112,11 @@ body:has(.dci-portal) { margin:0; display:block; background:#f5f5f5; }
       minmax(210px, auto);
   }
 }
+
+/* Recuadros rectangulares del portal */
+.dci-portal .dci-compact-list,
+.dci-portal .dci-inventory-counts > div,
+.dci-portal dialog,
+.dci-portal dialog * {
+  border-radius: 0 !important;
+}
