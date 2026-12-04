@@ -1,3 +1,4 @@
+import { tipos, tiposActivos, clasificaciones, tipoClase } from './lib/tiposPropiedad'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import Login from './components/Login'
 import ResetPassword from './components/ResetPassword'
@@ -45,15 +46,9 @@ const filtrosIniciales = {
   clasificacion: '', condicion: '', entrega: '', precioMin: '', precioMax: '', orden: 'recientes'
 }
 
-const tipos: Record<string, string> = {
-  house: 'Casa', apartment: 'Departamento', land: 'Terreno',
-  commercial: 'Local comercial', office: 'Oficina'
-}
 
-const clasificaciones: Record<string, string> = { vertical: 'Vivienda vertical', horizontal: 'Vivienda horizontal', commercial: 'Comercial', land: 'Terreno' }
 const condiciones: Record<string, string> = { new: 'Nueva', used: 'Usada' }
 const entregas: Record<string, string> = { presale: 'Preventa', immediate: 'Entrega inmediata' }
-const tipoClase: Record<string, string> = { house: 'horizontal', apartment: 'vertical', commercial: 'commercial', office: 'commercial', land: 'land' }
 function opcion(q: URLSearchParams, campo: string, opciones: Record<string, string>) {
   const v = q.get(campo) ?? ''
   return Object.prototype.hasOwnProperty.call(opciones, v) ? v : ''
@@ -370,7 +365,7 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
             <div><label htmlFor="buscar-ciudad">Ciudad</label><select id="buscar-ciudad" value={filtros.ciudad} onChange={e => cambiar('ciudad', e.target.value)}><option value="">Todas las ciudades</option>{ciudades.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
             <div><label htmlFor="buscar-zona">Zona o colonia</label><select id="buscar-zona" value={filtros.zona} onChange={e => cambiar('zona', e.target.value)}><option value="">Todas las zonas</option>{zonas.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
             <div><label htmlFor="buscar-operacion">Operación</label><select id="buscar-operacion" value={filtros.operacion} onChange={e => cambiar('operacion', e.target.value)}><option value="">Venta y renta</option><option value="sale">Venta</option><option value="rent">Renta</option></select></div>
-            <div><label htmlFor="buscar-tipo">Tipo de inmueble</label><select id="buscar-tipo" value={filtros.tipo} onChange={e => cambiar('tipo', e.target.value)}><option value="">Todos los tipos</option>{Object.entries(tipos).filter(([valor]) => !filtros.clasificacion || tipoClase[valor] === filtros.clasificacion).map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}</select></div>
+            <div><label htmlFor="buscar-tipo">Tipo de inmueble</label><select id="buscar-tipo" value={filtros.tipo} onChange={e => cambiar('tipo', e.target.value)}><option value="">Todos los tipos</option>{Object.entries(tipos).filter(([valor]) => (tiposActivos.includes(valor) || filtros.tipo === valor) && (!filtros.clasificacion || tipoClase[valor] === filtros.clasificacion)).map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}</select></div>
             <div><label htmlFor="buscar-clase">Clasificación</label><select id="buscar-clase" value={filtros.clasificacion} onChange={e => cambiar('clasificacion', e.target.value)}><option value="">Todas</option>{Object.entries(clasificaciones).map(([v,n]) => <option key={v} value={v}>{n}</option>)}</select></div>
             {filtros.operacion !== 'rent' && <div><label htmlFor="buscar-condicion">Condición</label><select id="buscar-condicion" value={filtros.condicion} onChange={e => cambiar('condicion', e.target.value)}><option value="">Nueva y usada</option>{Object.entries(condiciones).map(([v,n]) => <option key={v} value={v}>{n}</option>)}</select></div>}
             {filtros.operacion !== 'rent' && filtros.condicion !== 'used' && <div><label htmlFor="buscar-entrega">Etapa del proyecto</label><select id="buscar-entrega" value={filtros.entrega} onChange={e => cambiar('entrega', e.target.value)}><option value="">Todas</option>{Object.entries(entregas).map(([v,n]) => <option key={v} value={v}>{n}</option>)}</select></div>}
@@ -491,8 +486,8 @@ function Navegacion({ pagina, operacion = '' }: { pagina: 'inicio' | 'catalogo' 
           {(['venta', 'renta'] as const).map(op => <div className="dci-menu" key={op}>
             <button type="button" className={pagina === 'catalogo' && operacion === (op === 'venta' ? 'sale' : 'rent') ? 'dci-nav-active' : ''} aria-expanded={abierto === op} aria-controls={`menu-${op}`} onClick={() => setAbierto(v => v === op ? '' : op)}>Propiedades en {op} <span aria-hidden="true">▾</span></button>
             {abierto === op && <div className="dci-dropdown" id={`menu-${op}`}>
-              <div><strong>Residencial</strong>{op === 'venta' && <><a href="/catalogo?operacion=venta&clasificacion=vertical">Vivienda vertical</a><a href="/catalogo?operacion=venta&clasificacion=horizontal">Vivienda horizontal</a></>}{['house','apartment','land'].map(t => <a key={t} href={`/catalogo?operacion=${op}&tipo=${t}`}>{tipos[t]}</a>)}</div>
-              <div><strong>Comercial</strong>{['commercial','office'].map(t => <a key={t} href={`/catalogo?operacion=${op}&tipo=${t}`}>{tipos[t]}</a>)}</div>
+              <div><strong>Residencial</strong>{op === 'venta' && <><a href="/catalogo?operacion=venta&clasificacion=vertical">Vivienda vertical</a><a href="/catalogo?operacion=venta&clasificacion=horizontal">Vivienda horizontal</a></>}{['house','apartment','country_house','land'].map(t => <a key={t} href={`/catalogo?operacion=${op}&tipo=${t}`}>{tipos[t]}</a>)}</div>
+              <div><strong>Comercial e industrial</strong>{['commercial','industrial','warehouse'].map(t => <a key={t} href={`/catalogo?operacion=${op}&tipo=${t}`}>{tipos[t]}</a>)}</div>
               <a className="dci-dropdown-all" href={`/catalogo?operacion=${op}`}>Ver todas en {op} →</a>
             </div>}
           </div>)}
