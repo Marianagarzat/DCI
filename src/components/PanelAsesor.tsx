@@ -1,6 +1,7 @@
+import FiltrosInventario, { filtrosVacios, type Filtros } from './FiltrosInventario'
 import { tipos, clasificaciones } from '../lib/tiposPropiedad'
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import PanelProspectos from './PanelProspectos'
 import './PanelAdmin.css'
@@ -37,8 +38,13 @@ function PanelAsesor({ uid }: { uid: string }) {
   const [editando, setEditando] = useState<string | null>(null)
   const [pestana, setPestana] = useState('general')
   const [guardandoExtra, setGuardandoExtra] = useState(false)
-  const [busqueda, setBusqueda] = useState('')
+  const [filtros, setFiltros] = useState<Filtros>(filtrosVacios)
+  const [pagina, setPagina] = useState(0)
+  const [total, setTotal] = useState(0)
+  const solicitud = useRef(0)
+  const porPagina = 20
   const [filtro, setFiltro] = useState('todos')
+  function cambiarPublicacionFiltro(valor: string) { setFiltro(valor); setPagina(0) }
 
   const [titulo, setTitulo] = useState('')
   const [precio, setPrecio] = useState('')
@@ -61,19 +67,38 @@ function PanelAsesor({ uid }: { uid: string }) {
     setLoading(true)
     setMsg('')
 
-    const { data, error } = await supabase
-      .from('properties')
-      .select(`
+    const actual = ++solicitud.current
+    let consulta = supabase.from('properties').select(`
         id, property_code, classification, condition, delivery_stage, operation, type, title, description, price,
         city, zone, bedrooms, bathrooms,
         parking, area_m2, status, published
-      `)
-      .eq('agent_id', uid)
-      .order('created_at', { ascending: false })
-      .limit(20)
-
+      `, { count: 'exact' })
+    if (!uid) { setLoading(false); setMsg('Sesión no válida.'); return }
+    consulta = consulta.eq('agent_id', uid)
+    const texto = filtros.busqueda.trim().replace(/["\\%*_,().]/g, ' ').trim()
+    if (texto) consulta = consulta.or(['property_code','title','city','zone','neighborhood','description'].map(k => `${k}.ilike."%${texto}%"`).join(','))
+    for (const [k, v] of Object.entries({operation:filtros.operacion,type:filtros.tipo,status:filtros.estatus,classification:filtros.clasificacion,condition:filtros.condicion,delivery_stage:filtros.entrega,furnishing:filtros.amueblado})) {
+      if (v) consulta = consulta.eq(k, v)
+    }
+    for (const [k,v] of Object.entries({city:filtros.ciudad,zone:filtros.zona,state:filtros.estado,neighborhood:filtros.colonia})) {
+      if (v.trim()) consulta = consulta.ilike(k, `%${v.trim()}%`)
+    }
+    if (filtros.recamaras) consulta = filtros.recamaras === '5+' ? consulta.gte('bedrooms',5) : consulta.eq('bedrooms', Number(filtros.recamaras))
+    for (const [k,min,max] of [['price',filtros.precioMin,filtros.precioMax],['area_m2',filtros.areaMin,filtros.areaMax],['land_m2',filtros.terrenoMin,filtros.terrenoMax],['construction_m2',filtros.construccionMin,filtros.construccionMax]]) {
+      if (min !== '') consulta = consulta.gte(k,Number(min))
+      if (max !== '') consulta = consulta.lte(k,Number(max))
+    }
+    if (filtro === 'publicadas') consulta = consulta.eq('published',true)
+    if (filtro === 'borradores') consulta = consulta.eq('published',false)
+    const orden = filtros.orden
+    const columna = orden === 'menor' || orden === 'mayor' ? 'price' : orden === 'nombre' ? 'title' : orden === 'modificacion' ? 'updated_at' : 'created_at'
+    const { data, error, count } = await consulta.order(columna, { ascending: ['menor','nombre','antiguas'].includes(orden), nullsFirst: false }).order('id').range(pagina * porPagina, (pagina + 1) * porPagina - 1)
+    if (actual !== solicitud.current) return
+    setTotal(error ? 0 : count ?? 0)
+    if (!error && pagina > 0 && (count ?? 0) <= pagina * porPagina) { setPagina(Math.max(0, Math.ceil((count ?? 0)/porPagina)-1)); return }
     if (error) {
       console.error(error)
+      setCasas([])
       setMsg('Error al cargar propiedades: ' + error.message)
     } else {
       setCasas(data ?? [])
@@ -84,9 +109,9 @@ function PanelAsesor({ uid }: { uid: string }) {
     }
 
     setLoading(false)
-  }, [uid])
+  }, [filtros, filtro, pagina, uid])
 
-  useEffect(() => { void cargar() }, [cargar])
+  useEffect(() => { void cargar(); return () => { solicitud.current += 1 } }, [cargar])
 
   // abrir el formulario con los datos actuales
   function editar(casa: Casa) {
@@ -197,6 +222,7 @@ function PanelAsesor({ uid }: { uid: string }) {
       )
 
       setEditando(null)
+      await cargar()
       setMsg('Cambios guardados correctamente.')
     }
 
@@ -246,14 +272,15 @@ function PanelAsesor({ uid }: { uid: string }) {
           {msg && <p role="status">{msg}</p>}
 
           <div className="dci-inventory-counts">
-            <div><span>Asignadas</span><strong>{casas.length}</strong></div>
-            <div><span>Publicadas</span><strong>{casas.filter(c => c.published).length}</strong></div>
-            <div><span>Borradores</span><strong>{casas.filter(c => !c.published).length}</strong></div>
+            <div><span>Resultados de búsqueda</span><strong>{total}</strong></div>
+            <div><span>Publicadas en esta página</span><strong>{casas.filter(c => c.published).length}</strong></div>
+            <div><span>Borradores en esta página</span><strong>{casas.filter(c => !c.published).length}</strong></div>
           </div>
-          <div className="dci-list-toolbar"><h3>Mis propiedades</h3><input aria-label="Buscar propiedad" placeholder="Buscar por código, nombre o zona" value={busqueda} onChange={e => setBusqueda(e.target.value)} /><select aria-label="Filtrar publicación" value={filtro} onChange={e => setFiltro(e.target.value)}><option value="todos">Todas</option><option value="publicadas">Publicadas</option><option value="borradores">Borradores</option></select></div>
-          <div className="dci-compact-list dci-agent-list">
+          <FiltrosInventario filtros={filtros} aplicar={v => { setPagina(0); setFiltros(v) }} publicacion={filtro} cambiarPublicacion={cambiarPublicacionFiltro} ocupado={loading} />
+<div className="dci-list-toolbar"><h3>Mis propiedades</h3><span>{loading ? 'Cargando…' : `${total} resultados`}</span></div>
+<div className="dci-compact-list dci-agent-list">
           <div className="dci-compact-row dci-compact-head"><span>Propiedad</span><span>Precio</span><span>Publicación</span><span>Acciones</span></div>
-          {casas.filter(c => [c.property_code,c.title,c.city,c.zone].filter(Boolean).join(' ').toLowerCase().includes(busqueda.toLowerCase()) && (filtro === 'todos' || (filtro === 'publicadas' && c.published) || (filtro === 'borradores' && !c.published))).map(casa => (
+          {casas.map(casa => (
             <article key={casa.id} className="dci-compact-item"><div className="dci-compact-row">
               <div><strong>{casa.title}</strong><small>{casa.property_code} / {tipos[casa.type] ?? casa.type} / {clasificaciones[casa.classification ?? ""] ?? "Sin clasificación"}</small><small>{[casa.city,casa.zone].filter(Boolean).join(', ')}</small></div>
               <span>{casa.price.toLocaleString('es-MX',{style:'currency',currency:'MXN'})}</span>
@@ -262,7 +289,8 @@ function PanelAsesor({ uid }: { uid: string }) {
             </div></article>
           ))}
           </div>
-          {casas.filter(c => c.id === editando).map(casa => <VentanaPropiedad key={casa.id} titulo={`${casa.property_code} - ${casa.title}`} cerrar={() => setEditando(null)} bloqueado={guardando || guardandoExtra}>
+<div className="dci-inv-pages"><button type="button" disabled={loading || pagina === 0} onClick={() => setPagina(p => p - 1)}>Anterior</button><span>Página {pagina + 1} de {Math.max(1, Math.ceil(total / porPagina))}</span><button type="button" disabled={loading || (pagina + 1) * porPagina >= total} onClick={() => setPagina(p => p + 1)}>Siguiente</button></div>
+          {casas.filter(c => c.id === editando).map(casa => <VentanaPropiedad key={casa.id} titulo={`${casa.property_code} - ${casa.title}`} cerrar={() => { setEditando(null); void cargar() }} bloqueado={guardando || guardandoExtra}>
             {msg && <p role="status">{msg}</p>}
                 <div className="dci-property-tabs"><button type="button" aria-pressed={pestana === 'general'} disabled={guardando || guardandoExtra} onClick={() => setPestana('general')}>Datos generales</button><button type="button" aria-pressed={pestana === 'extra'} disabled={guardando || guardandoExtra} onClick={() => setPestana('extra')}>Características</button></div>
                 {pestana === 'extra' && <DatosPropiedad propiedadId={casa.id} tipo={casa.type} uid={uid} alGuardarEstado={setGuardandoExtra} />}
