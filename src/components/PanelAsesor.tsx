@@ -1,3 +1,4 @@
+import { tipos, clasificaciones } from '../lib/tiposPropiedad'
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
@@ -8,10 +9,6 @@ import VentanaPropiedad from './VentanaPropiedad'
 import DatosPropiedad from './DatosPropiedad'
 
 
-const clasificaciones: Record<string, string> = {
-  vertical: 'Vivienda vertical', horizontal: 'Vivienda horizontal',
-  commercial: 'Comercial', land: 'Terreno'
-}
 
 type Casa = {
   id: string
@@ -258,7 +255,7 @@ function PanelAsesor({ uid }: { uid: string }) {
           <div className="dci-compact-row dci-compact-head"><span>Propiedad</span><span>Precio</span><span>Publicación</span><span>Acciones</span></div>
           {casas.filter(c => [c.property_code,c.title,c.city,c.zone].filter(Boolean).join(' ').toLowerCase().includes(busqueda.toLowerCase()) && (filtro === 'todos' || (filtro === 'publicadas' && c.published) || (filtro === 'borradores' && !c.published))).map(casa => (
             <article key={casa.id} className="dci-compact-item"><div className="dci-compact-row">
-              <div><strong>{casa.title}</strong><small>{casa.property_code} / {clasificaciones[casa.classification ?? ""] ?? "Sin clasificación"}</small><small>{[casa.city,casa.zone].filter(Boolean).join(', ')}</small></div>
+              <div><strong>{casa.title}</strong><small>{casa.property_code} / {tipos[casa.type] ?? casa.type} / {clasificaciones[casa.classification ?? ""] ?? "Sin clasificación"}</small><small>{[casa.city,casa.zone].filter(Boolean).join(', ')}</small></div>
               <span>{casa.price.toLocaleString('es-MX',{style:'currency',currency:'MXN'})}</span>
               <div><span className="dci-state">{casa.published ? 'Publicada' : 'Borrador'}</span><small>{({available:'Disponible',reserved:'Reservada',sold:'Vendida',rented:'Rentada'} as Record<string,string>)[casa.status] ?? casa.status}</small></div>
               <button type="button" onClick={() => editar(casa)}>Editar</button>
@@ -268,7 +265,7 @@ function PanelAsesor({ uid }: { uid: string }) {
           {casas.filter(c => c.id === editando).map(casa => <VentanaPropiedad key={casa.id} titulo={`${casa.property_code} - ${casa.title}`} cerrar={() => setEditando(null)} bloqueado={guardando || guardandoExtra}>
             {msg && <p role="status">{msg}</p>}
                 <div className="dci-property-tabs"><button type="button" aria-pressed={pestana === 'general'} disabled={guardando || guardandoExtra} onClick={() => setPestana('general')}>Datos generales</button><button type="button" aria-pressed={pestana === 'extra'} disabled={guardando || guardandoExtra} onClick={() => setPestana('extra')}>Características</button></div>
-                {pestana === 'extra' && <DatosPropiedad propiedadId={casa.id} uid={uid} alGuardarEstado={setGuardandoExtra} />}
+                {pestana === 'extra' && <DatosPropiedad propiedadId={casa.id} tipo={casa.type} uid={uid} alGuardarEstado={setGuardandoExtra} />}
                 <div hidden={pestana !== 'general'}><form className="dci-admin-property-form dci-property-edit-grid" onSubmit={(e) => guardar(e, casa.id)}>
                   
 
