@@ -1,3 +1,4 @@
+import { tipos, clasificaciones, tiposActivos, tipoClase } from '../lib/tiposPropiedad'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import SubirFotos from './SubirFotos'
@@ -11,10 +12,6 @@ import VentanaPropiedad from './VentanaPropiedad'
 import DatosPropiedad from './DatosPropiedad'
 
 
-const clasificaciones: Record<string, string> = {
-  vertical: 'Vivienda vertical', horizontal: 'Vivienda horizontal',
-  commercial: 'Comercial', land: 'Terreno'
-}
 
 type Casa = {
   id: string
@@ -451,15 +448,11 @@ if (errorAgentes) {
                   value={tipo}
                   onChange={(e) => setTipo(e.target.value)}
                 >
-                  <option value="house">Casa</option>
-                  <option value="apartment">Departamento</option>
-                  <option value="land">Terreno</option>
-                  <option value="commercial">Local comercial</option>
-                  <option value="office">Oficina</option>
+                  {tiposActivos.map(t => <option key={t} value={t}>{tipos[t]}</option>)}
                 </select>
               </div>
 
-              <div><label>Clasificación automática</label><p>{clasificaciones[({house:'horizontal',apartment:'vertical',commercial:'commercial',office:'commercial',land:'land'} as Record<string,string>)[tipo]] ?? 'Sin clasificación'}</p></div>
+              <div><label>Clasificación automática</label><p>{clasificaciones[tipoClase[tipo]] ?? 'Sin clasificación'}</p></div>
               {operacion === 'sale' && <div><label htmlFor="nuevo-condicion">Condición</label><select id="nuevo-condicion" value={condicion} onChange={e => { setCondicion(e.target.value); setEntrega('') }}><option value="">Sin especificar</option><option value="new">Nueva</option><option value="used">Usada</option></select></div>}
               {operacion === 'sale' && condicion === 'new' && <div><label htmlFor="nuevo-entrega">Etapa de entrega</label><select id="nuevo-entrega" value={entrega} onChange={e => setEntrega(e.target.value)}><option value="">Sin especificar</option><option value="presale">Preventa</option><option value="immediate">Entrega inmediata</option></select></div>}
               <div className="dci-property-wide">
@@ -549,7 +542,7 @@ if (errorAgentes) {
 {casas.filter(c => [c.property_code,c.title,c.city,c.zone].filter(Boolean).join(' ').toLowerCase().includes(busqueda.toLowerCase()) && (filtro === 'todos' || (filtro === 'publicadas' && c.published) || (filtro === 'borradores' && !c.published) || (filtro === 'destacadas' && c.featured))).map(casa => (
 <article key={casa.id} className="dci-compact-item">
 <div className="dci-compact-row">
-<div><strong>{casa.title}</strong><small>{casa.property_code} / {clasificaciones[casa.classification ?? ""] ?? "Sin clasificación"}</small><small>{[casa.city,casa.zone].filter(Boolean).join(', ')}</small></div>
+<div><strong>{casa.title}</strong><small>{casa.property_code} / {tipos[casa.type] ?? casa.type} / {clasificaciones[casa.classification ?? ""] ?? "Sin clasificación"}</small><small>{[casa.city,casa.zone].filter(Boolean).join(', ')}</small></div>
 <span>{casa.price.toLocaleString('es-MX',{style:'currency',currency:'MXN'})}</span>
 <div><span className="dci-state">{casa.published ? 'Publicada' : 'Borrador'}</span><small>{({available:'Disponible',reserved:'Reservada',sold:'Vendida',rented:'Rentada'} as Record<string,string>)[casa.status] ?? casa.status}{casa.featured ? ' / Destacada' : ''}</small></div>
 <span>{asesores.find(a => a.id === casa.agent_id)?.name ?? (casa.agent_id ? 'Asignado' : 'Sin asignar')}</span>
@@ -600,7 +593,7 @@ if (errorAgentes) {
                   <div className="dci-property-wide"><button type="submit" disabled={guardandoDatos}>{guardandoDatos ? 'Guardando...' : 'Guardar clasificación'}</button></div></> : <p>La condición y etapa se configuran para propiedades en venta.</p>}
                 </form>
               </div>
-              {pestana === 'caracteristicas' && <DatosPropiedad propiedadId={casa.id} incluirBasicos alGuardarEstado={setGuardandoExtra} />}
+              {pestana === 'caracteristicas' && <DatosPropiedad propiedadId={casa.id} tipo={casa.type} incluirBasicos alGuardarEstado={setGuardandoExtra} />}
               <div hidden={pestana !== 'asesor'} className="dci-property-assignment">
                 <label htmlFor={`asesor-${casa.id}`}>
                   Asesor responsable
