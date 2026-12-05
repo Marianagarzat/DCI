@@ -1,4 +1,4 @@
-import { tipos, tiposActivos, clasificaciones, tipoClase } from './lib/tiposPropiedad'
+import { tipos, tiposActivos, clasificaciones, tipoClase, aplicaCampo } from './lib/tiposPropiedad'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import Login from './components/Login'
 import ResetPassword from './components/ResetPassword'
@@ -40,6 +40,25 @@ type Casa = {
 
 const columnas = `id, property_code, classification, condition, delivery_stage, title, description, price, city, zone, type, operation,
           bedrooms, bathrooms, parking, area_m2, featured, old_price, map_lat, map_lng`
+
+type CasaDetalle = Casa & {
+  state: string | null
+  neighborhood: string | null
+  furnishing: string | null
+  land_m2: number | null
+  construction_m2: number | null
+  front_m: number | null
+  depth_m: number | null
+  half_bathrooms: number | null
+  floors: number | null
+  floor_number: number | null
+  clear_height_m: number | null
+  loading_docks: number | null
+  equipment: string[] | null
+  amenities: string[] | null
+}
+
+const columnasDetalle = `${columnas}, state, neighborhood, furnishing, land_m2, construction_m2, front_m, depth_m, half_bathrooms, floors, floor_number, clear_height_m, loading_docks, equipment, amenities`
 
 const filtrosIniciales = {
   ciudad: '', zona: '', operacion: '', tipo: '',
@@ -512,8 +531,64 @@ function PiePublico() {
   </footer>
 }
 
+type DatoPublico = { campo: keyof CasaDetalle; nombre: string; unidad?: string }
+const dimensionesPublicas: DatoPublico[] = [
+  { campo: 'land_m2', nombre: 'Terreno', unidad: 'm²' },
+  { campo: 'construction_m2', nombre: 'Construcción', unidad: 'm²' },
+  { campo: 'front_m', nombre: 'Frente', unidad: 'm' },
+  { campo: 'depth_m', nombre: 'Fondo', unidad: 'm' },
+  { campo: 'area_m2', nombre: 'Superficie general', unidad: 'm²' },
+  { campo: 'clear_height_m', nombre: 'Altura libre', unidad: 'm' },
+  { campo: 'loading_docks', nombre: 'Andenes de carga' },
+]
+const distribucionPublica: DatoPublico[] = [
+  { campo: 'bedrooms', nombre: 'Recámaras' }, { campo: 'bathrooms', nombre: 'Baños' },
+  { campo: 'half_bathrooms', nombre: 'Medios baños' }, { campo: 'parking', nombre: 'Estacionamientos' },
+  { campo: 'floors', nombre: 'Plantas' }, { campo: 'floor_number', nombre: 'Nivel de piso' },
+]
+function datosVisibles(casa: CasaDetalle, campos: DatoPublico[]) {
+  return campos.flatMap(d => {
+    const valor = casa[d.campo]
+    return aplicaCampo(casa.type, d.campo) && typeof valor === 'number' && Number.isFinite(valor)
+      ? [{ ...d, valor: `${valor.toLocaleString('es-MX', { maximumFractionDigits: 3 })}${d.unidad ? ` ${d.unidad}` : ''}` }]
+      : []
+  })
+}
+function ubicacionCompleta(casa: CasaDetalle) {
+  const vistos = new Set<string>()
+  return [casa.neighborhood, casa.zone, casa.city, casa.state].filter(v => {
+    if (!v?.trim()) return false
+    const clave = v.trim().toLocaleLowerCase('es-MX')
+    if (vistos.has(clave)) return false
+    vistos.add(clave)
+    return true
+  }).join(', ')
+}
+function ResumenPublico({ casa }: { casa: CasaDetalle }) {
+  const superficie = casa.type === 'land' ? ['land_m2', 'area_m2'] : ['construction_m2', 'area_m2', 'land_m2']
+  const dimension = superficie.map(k => dimensionesPublicas.find(d => d.campo === k)!).find(d => datosVisibles(casa, [d]).length)
+  const datos = datosVisibles(casa, [...distribucionPublica.slice(0, 2), distribucionPublica[3], ...(dimension ? [dimension] : []), ...(!dimension ? dimensionesPublicas.filter(d => d.campo === 'clear_height_m') : [])])
+  return datos.length ? <div className="dci-property-facts">{datos.map(d => <div key={d.campo}><strong>{d.valor}</strong><span>{d.nombre}</span></div>)}</div> : null
+}
+function CaracteristicasPublicas({ casa }: { casa: CasaDetalle }) {
+  const dimensiones = datosVisibles(casa, dimensionesPublicas)
+  const distribucion = datosVisibles(casa, distribucionPublica)
+  const amueblado = casa.type !== 'land' ? ({ furnished: 'Amueblado', semi_furnished: 'Semi amueblado', unfurnished: 'Sin amueblar' } as Record<string,string>)[casa.furnishing ?? ''] : undefined
+  const equipo = Array.isArray(casa.equipment) ? [...new Set(casa.equipment.filter(v => typeof v === 'string' && v.trim()))] : []
+  const amenidades = Array.isArray(casa.amenities) ? [...new Set(casa.amenities.filter(v => typeof v === 'string' && v.trim()))] : []
+  if (!dimensiones.length && !distribucion.length && !amueblado && !equipo.length && !amenidades.length) return null
+  return <section className="dci-property-panel dci-public-specs" aria-label="Características del inmueble">
+    <h2>Características del inmueble</h2>
+    <div className="dci-public-spec-grid">
+      {[{ titulo: 'Dimensiones', datos: dimensiones }, { titulo: 'Distribución', datos: distribucion }].filter(g => g.datos.length).map(g => <div className="dci-public-spec-group" key={g.titulo}><h3>{g.titulo}</h3><dl>{g.datos.map(d => <div key={d.campo}><dt>{d.nombre}</dt><dd>{d.valor}</dd></div>)}</dl></div>)}
+      {(amueblado || equipo.length > 0) && <div className="dci-public-spec-group"><h3>Equipamiento</h3>{amueblado && <p>{amueblado}</p>}{equipo.length > 0 && <ul>{equipo.map(v => <li key={v}>{v}</li>)}</ul>}</div>}
+      {amenidades.length > 0 && <div className="dci-public-spec-group"><h3>Amenidades</h3><ul>{amenidades.map(v => <li key={v}>{v}</li>)}</ul></div>}
+    </div>
+  </section>
+}
+
 function FichaPropiedad({ id }: { id: string }) {
-  const [casa, setCasa] = useState<Casa | null>(null)
+  const [casa, setCasa] = useState<CasaDetalle | null>(null)
   const [estado, setEstado] = useState<'cargando' | 'listo' | 'ausente' | 'error'>('cargando')
   const [intento, setIntento] = useState(0)
   const regreso = regresoCatalogo()
@@ -528,7 +603,7 @@ function FichaPropiedad({ id }: { id: string }) {
     }
     async function cargar() {
       try {
-        const { data, error } = await supabase.from('properties').select(columnas)
+        const { data, error } = await supabase.from('properties').select(columnasDetalle)
           .eq('id', id).eq('published', true).in('status', ['available', 'reserved']).maybeSingle()
         if (!vigente) return
         if (error) throw error
@@ -571,19 +646,19 @@ function FichaPropiedad({ id }: { id: string }) {
               </section>
               <section className="dci-property-panel"><h2>Descripción</h2><p className="dci-public-description">{casa.description || 'Esta propiedad aún no tiene descripción.'}</p>
               </section>
-              {mapa && <section className="dci-property-panel dci-property-location"><h2>Ubicación aproximada</h2><p>{[casa.zone, casa.city].filter(Boolean).join(', ') || 'Ubicación publicada por DCI'}</p><p>Confirma el domicilio con tu asesor.</p><a className="dci-public-map-link" href={mapa} target="_blank" rel="noopener noreferrer">Ver ubicación en Google Maps ↗</a></section>}
+              <CaracteristicasPublicas casa={casa} />
+              <section className="dci-property-panel dci-property-location"><h2>Ubicación aproximada</h2><p>{ubicacionCompleta(casa) || 'Ubicación publicada por DCI'}</p><p>Confirma el domicilio con tu asesor.</p>{mapa && <a className="dci-public-map-link" href={mapa} target="_blank" rel="noopener noreferrer">Ver ubicación en Google Maps ↗</a>}</section>
             </div>
             <aside className="dci-property-side" aria-label="Contacto inmobiliario">
               <div className="dci-property-panel">          <header className="dci-property-heading">
             <div><span className="dci-card-operation">{casa.operation === 'sale' ? 'En venta' : 'En renta'}</span>
-              <h1>{casa.title}</h1><p className="dci-property-code">{casa.property_code}</p>{datosComerciales(casa) && <p className="dci-commercial-data">{datosComerciales(casa)}</p>}<p>{[casa.zone, casa.city].filter(Boolean).join(', ') || 'Ubicación no especificada'}</p></div>
+              <h1>{casa.title}</h1><p className="dci-public-type">{tipos[casa.type] ?? casa.type}</p><p className="dci-property-code">{casa.property_code}</p>{datosComerciales(casa) && <p className="dci-commercial-data">{datosComerciales(casa)}</p>}<p>{ubicacionCompleta(casa) || 'Ubicación no especificada'}</p></div>
             <div className="dci-property-price"><span>Precio {casa.operation === 'rent' ? 'de renta' : 'de venta'}</span>
               {rebaja && anterior !== null && <div className="dci-public-reduction"><span className="dci-public-old-price">Antes: <del>{moneda(anterior)}</del></span><span className="dci-public-discount">−{((anterior-casa.price)/anterior*100).toLocaleString('es-MX', { maximumFractionDigits: 2 })}%</span></div>}
               <p className="dci-public-price">{moneda(casa.price)} <small>MXN</small></p></div>
           </header>
-                <div className="dci-property-facts">
-                  {[[casa.bedrooms, 'Habitaciones'], [casa.bathrooms, 'Baños'], [casa.parking, 'Estacionamientos'], [casa.area_m2, 'Superficie (m²)']].map(([valor, etiqueta]) => <div key={etiqueta}><strong>{valor ?? '—'}</strong><span>{etiqueta}</span></div>)}
-                </div><a className="dci-public-button dci-enquire" href="#solicitud">Solicitar información</a><a className="dci-company-wa" href={`${whatsappDCI}?text=${encodeURIComponent(`Hola, me interesa la propiedad ${casa.property_code} - ${casa.title}.`)}`} target="_blank" rel="noopener noreferrer">WhatsApp de la inmobiliaria</a><h2>¿Te interesa esta propiedad?</h2><p>Solicita más información a nuestro equipo.</p>
+                <ResumenPublico casa={casa} />
+                <a className="dci-public-button dci-enquire" href="#solicitud">Solicitar información</a><a className="dci-company-wa" href={`${whatsappDCI}?text=${encodeURIComponent(`Hola, me interesa la propiedad ${casa.property_code} - ${casa.title}.`)}`} target="_blank" rel="noopener noreferrer">WhatsApp de la inmobiliaria</a><h2>¿Te interesa esta propiedad?</h2><p>Solicita más información a nuestro equipo.</p>
                 <AsesorPublico key={casa.id} propiedadId={casa.id} titulo={casa.title} />
                 <div id="solicitud" className="dci-public-contact"><FormularioContacto key={casa.id} propiedadId={casa.id} /></div>
               </div>

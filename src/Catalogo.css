@@ -596,3 +596,18 @@ html:has(.dci-catalogo) { scroll-behavior: smooth; }
     margin-top: 45px !important;
   }
 }
+
+/* Ficha pública: características. No afecta al inicio ni al portal. */
+.dci-property-page .dci-public-spec-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.dci-property-page .dci-public-spec-group { min-width: 0; padding: 16px; border: 1px solid #dbe2ec; background: #f8fafc; border-radius: 0; overflow-wrap: anywhere; }
+.dci-property-page .dci-public-spec-group h3 { font-size: 16px; margin: 0 0 12px; color: #14243a; }
+.dci-property-page .dci-public-spec-group dl { margin: 0; }
+.dci-property-page .dci-public-spec-group dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #e1e7ef; font-size: 13px; }
+.dci-property-page .dci-public-spec-group dl > div:last-child { border-bottom: 0; }
+.dci-property-page .dci-public-spec-group dt { color: #52637b; }
+.dci-property-page .dci-public-spec-group dd { margin: 0; text-align: right; font-weight: 650; }
+.dci-property-page .dci-public-spec-group ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; font-size: 14px; }
+.dci-property-page .dci-public-spec-group li::before { content: '✓'; color: #075cba; margin-right: 8px; font-weight: 700; }
+.dci-property-page .dci-property-facts strong { font-size: clamp(17px,2vw,23px); overflow-wrap: anywhere; }
+.dci-property-page .dci-property-top { position: relative; }
+@media(max-width: 600px) { .dci-property-page .dci-public-spec-grid { grid-template-columns: minmax(0,1fr); } }
