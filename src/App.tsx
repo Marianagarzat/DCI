@@ -641,8 +641,7 @@ function FichaPropiedad({ id }: { id: string }) {
           <div className="dci-property-layout">
             <div className="dci-property-main">
               <section className="dci-property-gallery" aria-label="Fotografías de la propiedad">
-                <div className="dci-public-photo dci-property-cover-photo"><FotoPortada propiedadId={casa.id} /></div>
-                <div className="dci-property-gallery-inner"><h2>Galería de fotografías</h2><GaleriaFotos propiedadId={casa.id} /></div>
+                <GaleriaFotos key={casa.id} propiedadId={casa.id} integrada />
               </section>
               <section className="dci-property-panel"><h2>Descripción</h2><p className="dci-public-description">{casa.description || 'Esta propiedad aún no tiene descripción.'}</p>
               </section>

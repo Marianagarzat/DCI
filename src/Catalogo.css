@@ -611,3 +611,26 @@ html:has(.dci-catalogo) { scroll-behavior: smooth; }
 .dci-property-page .dci-property-facts strong { font-size: clamp(17px,2vw,23px); overflow-wrap: anywhere; }
 .dci-property-page .dci-property-top { position: relative; }
 @media(max-width: 600px) { .dci-property-page .dci-public-spec-grid { grid-template-columns: minmax(0,1fr); } }
+
+/* Galería integrada y ajustes exclusivos de la ficha pública. */
+.dci-property-page .dci-property-gallery,
+.dci-property-page .dci-property-panel,
+.dci-property-page .dci-property-facts > div,
+.dci-property-page .dci-public-agent,
+.dci-property-page .dci-public-contact { border-radius: 0 !important; }
+.dci-property-page .dci-gallery-stage { position: relative; aspect-ratio: 16 / 10; background: #e9eef4; display: grid; place-items: center; overflow: hidden; }
+.dci-property-page .dci-gallery-image { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; background: #172332; }
+.dci-property-page .dci-gallery-empty { padding: 20px; color: #44566b; font-size: 15px; text-align: center; }
+.dci-property-page .dci-gallery-arrow { position: absolute; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #fff; border-radius: 0; background: #14243add; color: white; font-size: 30px; line-height: 1; cursor: pointer; }
+.dci-property-page .dci-gallery-prev { left: 12px; }
+.dci-property-page .dci-gallery-next { right: 12px; }
+.dci-property-page .dci-gallery-count { padding: 12px 16px 4px; text-align: center; font-size: 13px; color: #52637b; }
+.dci-property-page .dci-gallery-thumbs { display: flex; gap: 8px; overflow-x: auto; padding: 10px 16px 16px; }
+.dci-property-page .dci-gallery-thumbs button { flex: 0 0 100px; height: 72px; padding: 2px; background: white; border: 2px solid transparent; border-radius: 0; cursor: pointer; }
+.dci-property-page .dci-gallery-thumbs button[aria-pressed='true'] { border-color: #075cba; }
+.dci-property-page .dci-gallery-thumbs img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dci-property-page .dci-gallery-retry { margin: 12px 16px; padding: 8px 14px; border: 1px solid #075cba; background: white; color: #075cba; cursor: pointer; }
+.dci-property-page .dci-public-spec-grid { align-items: start; gap: 12px; }
+.dci-property-page .dci-public-spec-group dl > div { font-size: 14px; padding: 8px 0; }
+.dci-property-page .dci-public-spec-group { padding: 14px; }
+@media(max-width:600px) { .dci-property-page .dci-gallery-thumbs button { flex-basis: 80px; height: 60px; } }
