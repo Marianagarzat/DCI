@@ -55,7 +55,7 @@ function FotoPortada({ propiedadId }: Props) {
     }
 
     void cargar()
-
+    // EDIT
     return () => {
       activo = false
     }
