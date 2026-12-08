@@ -305,7 +305,7 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
                 </div>
                 <div className="dci-public-card-body">
                   <div className="dci-card-top"><span className="dci-card-operation">{casa.operation === 'sale' ? 'En venta' : 'En renta'}</span><p className="dci-public-price">{moneda(casa.price)} <small>MXN</small></p></div>
-                  <span className="dci-public-type">{tipos[casa.type] ?? casa.type}</span><span className="dci-property-code">{casa.property_code}</span>{datosComerciales(casa) && <p className="dci-commercial-data">{datosComerciales(casa)}</p>}
+                  <span className="dci-public-type">{tipos[casa.type] ?? casa.type}</span>{datosComerciales(casa) && <p className="dci-commercial-data">{datosComerciales(casa)}</p>}
                   <h3>{casa.title}</h3>
                   <p className="dci-public-location">{[casa.city, casa.zone].filter(Boolean).join(', ') || 'Ubicación no especificada'}</p>
                   {rebaja && <div className="dci-public-reduction">
@@ -651,7 +651,7 @@ function FichaPropiedad({ id }: { id: string }) {
             <aside className="dci-property-side" aria-label="Contacto inmobiliario">
               <div className="dci-property-panel">          <header className="dci-property-heading">
             <div><span className="dci-card-operation">{casa.operation === 'sale' ? 'En venta' : 'En renta'}</span>
-              <h1>{casa.title}</h1><p className="dci-public-type">{tipos[casa.type] ?? casa.type}</p><p className="dci-property-code">{casa.property_code}</p>{datosComerciales(casa) && <p className="dci-commercial-data">{datosComerciales(casa)}</p>}<p>{ubicacionCompleta(casa) || 'Ubicación no especificada'}</p></div>
+              <h1>{casa.title}</h1><p className="dci-public-type">{tipos[casa.type] ?? casa.type}</p>{datosComerciales(casa) && <p className="dci-commercial-data">{datosComerciales(casa)}</p>}<p>{ubicacionCompleta(casa) || 'Ubicación no especificada'}</p></div>
             <div className="dci-property-price"><span>Precio {casa.operation === 'rent' ? 'de renta' : 'de venta'}</span>
               {rebaja && anterior !== null && <div className="dci-public-reduction"><span className="dci-public-old-price">Antes: <del>{moneda(anterior)}</del></span><span className="dci-public-discount">−{((anterior-casa.price)/anterior*100).toLocaleString('es-MX', { maximumFractionDigits: 2 })}%</span></div>}
               <p className="dci-public-price">{moneda(casa.price)} <small>MXN</small></p></div>
