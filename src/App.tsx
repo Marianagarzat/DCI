@@ -252,6 +252,7 @@ function escalaPrecios(operacion: string, min: string, max: string) {
   for (const v of [min, max]) if (v && Number.isFinite(Number(v)) && Number(v) >= 0) valores.push(Number(v))
   return [...new Set(valores)].sort((a,b) => a-b)
 }
+const tiposPlural: Record<string,string> = {house:'Casas',apartment:'Departamentos',land:'Terrenos',commercial:'Locales comerciales',industrial:'Naves industriales',country_house:'Quintas',warehouse:'Bodegas',office:'Oficinas'}
 const precioCorto = (v: number) => v.toLocaleString('es-MX', {style:'currency',currency:'MXN', maximumFractionDigits: 2, minimumFractionDigits: 0})
 function RangoPrecio({ operacion, min, max, cambiar }: { operacion: string; min: string; max: string; cambiar: (min: string, max: string) => void }) {
   const valores = escalaPrecios(operacion, min, max)
@@ -276,7 +277,19 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
   const [rebajas, setRebajas] = useState<Casa[]>([])
   const [errorRebajas, setErrorRebajas] = useState(false)
   const [inicio, setInicio] = useState(true)
+  const resultadosCompactos = esCatalogo && !esDestacadas
+  const [panelFiltro, setPanelFiltro] = useState<'precio' | 'mas' | ''>('')
+  const filtroRef = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (!panelFiltro) return
+    function fuera(e: PointerEvent) { if (!filtroRef.current?.contains(e.target as Node)) setPanelFiltro('') }
+    function escape(e: KeyboardEvent) { if (e.key === 'Escape') setPanelFiltro('') }
+    document.addEventListener('pointerdown', fuera)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', fuera); document.removeEventListener('keydown', escape) }
+  }, [panelFiltro])
   const [filtros, setFiltros] = useState<Filtros>(() => esCatalogo ? filtrosDesdeUrl() : filtrosIniciales)
+  const [aplicados, setAplicados] = useState<Filtros>(() => esCatalogo ? filtrosDesdeUrl() : filtrosIniciales)
   const [msg, setMsg] = useState('')
   const [loading, setLoading] = useState(esCatalogo)
   const solicitud = useRef(0)
@@ -343,6 +356,8 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
     const actual = ++solicitud.current
     setLoading(true)
     setInicio(mostrarInicio)
+    setAplicados(f)
+    setPanelFiltro('')
     setDiapositiva(0)
     setRebajas([])
     setErrorRebajas(false)
@@ -441,6 +456,7 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
 
   function limpiar() {
     setFiltros(filtrosIniciales)
+    setPanelFiltro('')
     setMsg('')
     if (esCatalogo) {
       window.history.replaceState(null, '', esDestacadas ? '/destacadas' : '/catalogo')
@@ -493,16 +509,16 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
   }
 
   return (
-    <main className="dci-catalogo">
+    <main className={`dci-catalogo${resultadosCompactos ? ' dci-resultados-page' : ''}`}>
       <div className={`dci-public-cover${esCatalogo ? ' dci-cover-catalogo' : ' dci-cover-inicio'}`} id="inicio">
-        <div className="dci-fondos" aria-hidden="true">
+        {!resultadosCompactos && <div className="dci-fondos" aria-hidden="true">
           <img className="dci-fondo-base" src={fondo1} alt="" fetchPriority="high" />
           {!esCatalogo && <>
             <img className="dci-fondo dci-fondo-2" src={fondo2} alt="" />
             <img className="dci-fondo dci-fondo-3" src={fondo3} alt="" />
             <img className="dci-fondo dci-fondo-4" src={fondo4} alt="" />
           </>}
-        </div>
+        </div>}
         <Navegacion pagina={esDestacadas ? 'destacadas' : esCatalogo ? 'catalogo' : 'inicio'} operacion={filtros.operacion} />
 
         {!esCatalogo ? <>
@@ -531,13 +547,46 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
             <p>Cuenta con el apoyo de nuestro equipo durante cada etapa de tu búsqueda.</p>
           </article>
         </section>
-        </> : <section className="dci-public-hero dci-catalogo-hero" aria-labelledby="titulo-catalogo">
+        </> : !resultadosCompactos && <section className="dci-public-hero dci-catalogo-hero" aria-labelledby="titulo-catalogo">
           <div className="dci-public-wrap dci-hero-copy">
             
             <h1 id="titulo-catalogo">{esDestacadas ? 'Propiedades destacadas' : filtros.operacion === 'sale' ? 'Propiedades en venta' : filtros.operacion === 'rent' ? 'Propiedades en renta' : 'Propiedades'}</h1>
           </div>
         </section>}
 
+        {resultadosCompactos ? <div className="dci-result-search">
+          <form id="buscar" ref={filtroRef} className="dci-public-filter dci-result-filter" onSubmit={buscar}>
+            <div className="dci-result-filter-row">
+                          <SelectorCorto id="buscar-operacion" etiqueta="Operación" valor={filtros.operacion} cambiar={v => cambiar('operacion',v)} opciones={[{value:'',label:'Venta y renta'},{value:'sale',label:'Venta'},{value:'rent',label:'Renta'}]} />
+<SelectorCorto id="buscar-estado" etiqueta="Estado" valor={filtros.estado} cambiar={v => cambiar('estado',v)} opciones={[{value:'',label:'Todos los estados'}, ...opcionesTexto(estados)]} />
+            <SelectorCorto id="buscar-ciudad" etiqueta="Ciudad" valor={filtros.ciudad} cambiar={v => cambiar('ciudad',v)} opciones={[{value:'',label:'Todas las ciudades'}, ...opcionesTexto(ciudades)]} />
+            <SelectorCorto id="buscar-zona" etiqueta="Zona o colonia" valor={filtros.zona} cambiar={v => cambiar('zona',v)} opciones={[{value:'',label:'Todas las zonas'}, ...opcionesTexto(zonas)]} />
+            <SelectorCorto id="buscar-tipo" etiqueta="Tipo de inmueble" valor={filtros.tipo} cambiar={v => cambiar('tipo',v)} opciones={[{value:'',label:'Todos los tipos'}, ...Object.entries(tipos).filter(([v]) => tiposActivos.includes(v) || filtros.tipo === v).map(([value,label]) => ({value,label}))]} />
+              <div className="dci-result-price">
+                <label htmlFor="precio-resultados">Precio</label>
+                <button id="precio-resultados" className="dci-short-trigger" type="button" aria-expanded={panelFiltro === 'precio'} aria-controls="precio-opciones" onClick={() => setPanelFiltro(v => v === 'precio' ? '' : 'precio')}><span>{filtros.precioMin || filtros.precioMax ? `${filtros.precioMin ? precioCorto(Number(filtros.precioMin)) : '$0'} – ${filtros.precioMax ? precioCorto(Number(filtros.precioMax)) : 'Sin máximo'}` : 'Cualquier precio'}</span><span aria-hidden="true" className="dci-short-chevron" /></button>
+                {panelFiltro === 'precio' && <div id="precio-opciones" className="dci-result-popover">
+                              <RangoPrecio operacion={filtros.operacion} min={filtros.precioMin} max={filtros.precioMax} cambiar={(precioMin,precioMax) => setFiltros(prev => ({...prev,precioMin,precioMax}))} />
+
+                  <div className="dci-result-price-inputs"><label>Mínimo (MXN)<input type="number" min="0" step="any" value={filtros.precioMin} onChange={e => cambiar('precioMin', e.target.value)} placeholder="Sin mínimo" /></label><label>Máximo (MXN)<input type="number" min="0.01" step="any" value={filtros.precioMax} onChange={e => cambiar('precioMax', e.target.value)} placeholder="Sin máximo" /></label></div>
+                  <div className="dci-result-popover-actions"><button type="button" onClick={() => setFiltros(p => ({...p, precioMin:'',precioMax:''}))}>Limpiar</button><button className="dci-public-button" type="button" onClick={() => {const error=errorPrecios(filtros); if(error){setMsg(error);return} setMsg('');setPanelFiltro('')}}>Listo</button></div>
+                </div>}
+              </div>
+              <div className="dci-result-more"><label htmlFor="mas-resultados">Opciones</label><button id="mas-resultados" className="dci-short-trigger" type="button" aria-expanded={panelFiltro === 'mas'} aria-controls="mas-opciones" onClick={() => setPanelFiltro(v => v === 'mas' ? '' : 'mas')}><span>Más filtros{filtros.condicion || filtros.entrega ? ' •' : ''}</span><span aria-hidden="true" className="dci-short-chevron" /></button></div>
+              <button className="dci-public-button dci-search-button" type="submit" disabled={loading}>{loading ? 'Buscando…' : 'Buscar'}</button>
+            </div>
+            {panelFiltro === 'mas' && <div id="mas-opciones" className="dci-result-more-fields">
+                          {filtros.operacion !== 'rent' && <SelectorCorto id="buscar-condicion" etiqueta="Condición" valor={filtros.condicion} cambiar={v => cambiar('condicion',v)} opciones={[{value:'',label:'Nueva y usada'}, ...Object.entries(condiciones).map(([value,label]) => ({value,label}))]} />}
+            {filtros.operacion !== 'rent' && filtros.condicion !== 'used' && <SelectorCorto id="buscar-entrega" etiqueta="Etapa del proyecto" valor={filtros.entrega} cambiar={v => cambiar('entrega',v)} opciones={[{value:'',label:'Todas'}, ...Object.entries(entregas).map(([value,label]) => ({value,label}))]} />}
+
+              {filtros.operacion === 'rent' && <p>Los filtros de condición y entrega están disponibles para venta.</p>}
+              <button type="button" className="dci-public-button" onClick={() => setPanelFiltro('')}>Listo</button>
+            </div>}
+            <div className="dci-result-filter-bottom"><button type="button" className="dci-public-text-button" onClick={limpiar} disabled={loading}>Limpiar filtros</button>{filtros.clasificacion && <button type="button" className="dci-public-text-button" onClick={() => cambiar('clasificacion','')}>{clasificaciones[filtros.clasificacion]} ×</button>}<div className="dci-search-sort"><label htmlFor="buscar-orden">Ordenar por</label><select id="buscar-orden" value={filtros.orden} onChange={e => cambiar('orden',e.target.value)}><option value="recientes">Más recientes</option><option value="menor">Menor precio</option><option value="mayor">Mayor precio</option></select></div></div>
+            {ubicacionesError && <p className="dci-location-status" role="status">No se pudieron cargar las ubicaciones del inventario. Puedes utilizar las opciones predefinidas.</p>}
+            {msg && errorPrecios(filtros) && <p className="dci-location-status" role="alert">{msg}</p>}
+          </form>
+        </div> : <>
         <div className="dci-search-wrap">
         <form id="buscar" className="dci-public-filter" onSubmit={buscar}>
           <div className="dci-public-filter-heading">
@@ -565,9 +614,10 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
 {!esCatalogo && msg && <p className="dci-public-notice dci-home-error" role="alert">{msg}</p>}
         </form>
         </div>
+        </>}
       </div>
       {esCatalogo && <div className="dci-public-wrap dci-public-body">
-        {!esDestacadas && <div className="dci-featured-shortcut"><div><h2>Propiedades destacadas</h2></div><a className="dci-public-button" href="/destacadas">Ver destacadas →</a></div>}
+        {!esDestacadas && inicio && <div className="dci-featured-shortcut"><div><h2>Propiedades destacadas</h2></div><a className="dci-public-button" href="/destacadas">Ver destacadas →</a></div>}
 
         {esDestacadas && !loading && destacadas.length > 0 && (
           <section id="destacadas" className="dci-public-results dci-public-featured" aria-labelledby="titulo-destacadas">
@@ -603,9 +653,10 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
           </section>
         )}
 
-        <section id="propiedades" className="dci-public-results" aria-busy={loading}>
+        <section id="propiedades" className={`dci-public-results${resultadosCompactos && !inicio ? ' dci-result-list' : ''}`} aria-busy={loading}>
+          {resultadosCompactos && !inicio && <p className="dci-result-crumb"><a href="/catalogo">Catálogo</a> / {aplicados.operacion === 'sale' ? 'Venta' : aplicados.operacion === 'rent' ? 'Renta' : 'Propiedades'}{aplicados.tipo ? ` / ${tipos[aplicados.tipo] ?? aplicados.tipo}` : ''}</p>}
           <div className="dci-public-results-heading">
-            <div><h2>{esDestacadas ? 'Todas las destacadas' : inicio ? 'Lo más nuevo' : 'Propiedades disponibles'}</h2></div>
+            <div><h2>{esDestacadas ? 'Todas las destacadas' : inicio ? 'Lo más nuevo' : `${aplicados.tipo ? tiposPlural[aplicados.tipo] ?? 'Propiedades' : 'Propiedades'}${aplicados.operacion === 'sale' ? ' en venta' : aplicados.operacion === 'rent' ? ' en renta' : ' disponibles'}`}</h2></div>
             {!loading && <span>{inicio && !esDestacadas ? `${Math.min(casas.length, 6)} ${casas.length === 1 ? 'propiedad' : 'propiedades'}` : `${casas.length}${casas.length === 50 ? ' (límite de búsqueda)' : casas.length === 1 ? ' resultado' : ' resultados'}`}</span>}
           </div>
           {loading && <p className="dci-public-notice" role="status">Cargando propiedades…</p>}
