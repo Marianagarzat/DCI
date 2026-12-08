@@ -734,3 +734,29 @@ html:has(.dci-catalogo) { scroll-behavior: smooth; }
     margin-bottom: 18px;
   }
 }
+
+/* Excepción del inicio: ambos elementos del botón central son redondos. */
+.dci-catalogo .dci-cover-inicio .dci-public-hero .dci-public-hero-link {
+  border-radius: 999px !important;
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 6px 6px 24px;
+  overflow: hidden;
+  background: #fff;
+  color: #171717;
+}
+.dci-catalogo .dci-cover-inicio .dci-public-hero .dci-public-hero-link > span {
+  border-radius: 50% !important;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  transform: none;
+  background: #171717 !important;
+  color: #fff !important;
+}
+/* Seis columnas en escritorio para acomodar el nuevo selector de estado. */
+@media (min-width: 1101px) {
+  .dci-catalogo .dci-public-cover .dci-public-fields {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}

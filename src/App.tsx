@@ -60,8 +60,59 @@ type CasaDetalle = Casa & {
 
 const columnasDetalle = `${columnas}, state, neighborhood, furnishing, land_m2, construction_m2, front_m, depth_m, half_bathrooms, floors, floor_number, clear_height_m, loading_docks, equipment, amenities`
 
+// Opciones comerciales de DCI. Se complementan con las ubicaciones publicadas.
+const estadosMexico = [
+  'Aguascalientes', 'Baja California', 'Baja California Sur', 'Campeche',
+  'Chiapas', 'Chihuahua', 'Ciudad de México', 'Coahuila de Zaragoza', 'Colima',
+  'Durango', 'Estado de México', 'Guanajuato', 'Guerrero', 'Hidalgo', 'Jalisco',
+  'Michoacán de Ocampo', 'Morelos', 'Nayarit', 'Nuevo León', 'Oaxaca', 'Puebla',
+  'Querétaro', 'Quintana Roo', 'San Luis Potosí', 'Sinaloa', 'Sonora', 'Tabasco',
+  'Tamaulipas', 'Tlaxcala', 'Veracruz de Ignacio de la Llave', 'Yucatán', 'Zacatecas'
+]
+const ciudadesNuevoLeon = [
+  'Abasolo', 'Allende', 'Apodaca', 'Benito Juárez', 'Cadereyta', 'Carretera Nacional',
+  'Centro MTY', 'China', 'Cienega de Flores', 'Contry', 'Cumbres', 'Escobedo',
+  'García', 'Guadalupe', 'Linares', 'Montemorelos', 'Monterrey', 'Pesquería',
+  'Salinas Victoria', 'San Jeronimo', 'San Nicolás', 'San Pedro Garza García',
+  'Santa Catarina', 'Santiago', 'Sur Mty', 'Valle', 'Valle Oriente', 'Valle Pte'
+]
+const zonasComerciales = ['Carretera Nacional', 'Centro MTY', 'Contry', 'Cumbres', 'San Jeronimo', 'Sur Mty', 'Valle', 'Valle Oriente', 'Valle Pte']
+const aliasEstados: Record<string, string[]> = {
+  'Estado de México': ['Edo. de Mexico', 'Edo. de México', 'Estado de Mexico', 'México'],
+  'Coahuila de Zaragoza': ['Coahuila'], 'Michoacán de Ocampo': ['Michoacán'],
+  'Veracruz de Ignacio de la Llave': ['Veracruz'], 'Nuevo León': ['Nuevo Leon'],
+  'Ciudad de México': ['CDMX', 'Distrito Federal', 'Ciudad de Mexico']
+}
+const aliasCiudades: Record<string, string[]> = {
+  'Benito Juárez': ['Juárez', 'Juarez'], 'Cadereyta': ['Cadereyta Jiménez'],
+  'Cienega de Flores': ['Ciénega de Flores'], 'Escobedo': ['General Escobedo'],
+  'San Nicolás': ['San Nicolás de los Garza', 'San Nicolas'],
+  'San Pedro Garza García': ['San Pedro', 'San Pedro Garza Garcia'],
+  'San Jeronimo': ['San Jerónimo'], 'Valle Pte': ['Valle Poniente']
+}
+function nombreCanonico(valor: string, alias: Record<string, string[]>) {
+  return Object.entries(alias).find(([nombre, variantes]) => [nombre, ...variantes].includes(valor))?.[0] ?? valor
+}
+function variantesDe(valor: string, alias: Record<string, string[]>) {
+  const nombre = nombreCanonico(valor, alias)
+  return [nombre, ...(alias[nombre] ?? [])]
+}
+function opcionesUbicacion(valores: (string | null | undefined)[]) {
+  return [...new Set(valores.filter((v): v is string => Boolean(v?.trim())))].sort((a,b) => a.localeCompare(b, 'es'))
+}
+type Ubicacion = { state: string | null; city: string | null; zone: string | null; neighborhood: string | null }
+function coincideEstado(u: Ubicacion, estado: string) {
+  return !estado || (u.state != null && variantesDe(estado, aliasEstados).includes(u.state))
+}
+function coincideCiudad(u: Ubicacion, ciudad: string) {
+  if (!ciudad) return true
+  const nombre = nombreCanonico(ciudad, aliasCiudades)
+  const valores = variantesDe(nombre, aliasCiudades)
+  return valores.includes(u.city ?? '') || (zonasComerciales.includes(nombre) && (valores.includes(u.zone ?? '') || valores.includes(u.neighborhood ?? '')))
+}
+
 const filtrosIniciales = {
-  ciudad: '', zona: '', operacion: '', tipo: '',
+  estado: '', ciudad: '', zona: '', operacion: '', tipo: '',
   clasificacion: '', condicion: '', entrega: '', precioMin: '', precioMax: '', orden: 'recientes'
 }
 
@@ -101,7 +152,7 @@ function filtrosDesdeUrl(): Filtros {
   const tipo = q.get('tipo') ?? ''
   const orden = q.get('orden')
   return {
-    ciudad: q.get('ciudad') ?? '', zona: q.get('zona') ?? '',
+    estado: nombreCanonico(q.get('estado') ?? '', aliasEstados), ciudad: nombreCanonico(q.get('ciudad') ?? '', aliasCiudades), zona: q.get('zona') ?? '',
     operacion: operacion === 'venta' ? 'sale' : operacion === 'renta' ? 'rent' : '',
     tipo: Object.prototype.hasOwnProperty.call(tipos, tipo) ? tipo : '',
     clasificacion: opcion(q, 'clasificacion', clasificaciones),
@@ -146,16 +197,16 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
   const [loading, setLoading] = useState(esCatalogo)
   const solicitud = useRef(0)
 
-  const [ubicaciones, setUbicaciones] = useState<{city: string; zone: string}[]>([])
+  const [ubicaciones, setUbicaciones] = useState<Ubicacion[]>([])
   const [ubicacionesError, setUbicacionesError] = useState(false)
   const [ubicacionesCarga, setUbicacionesCarga] = useState(true)
   useEffect(() => {
     let vigente = true
     async function cargarUbicaciones() {
       try {
-        const filas: {city: string; zone: string}[] = []
+        const filas: Ubicacion[] = []
         for (let desde = 0; ; desde += 500) {
-          const { data, error } = await supabase.from('properties').select('city, zone')
+          const { data, error } = await supabase.from('properties').select('state, city, zone, neighborhood')
             .eq('published', true).in('status', ['available', 'reserved']).order('id').range(desde, desde + 499)
           if (!vigente) return
           if (error) throw error
@@ -169,11 +220,17 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
     void cargarUbicaciones()
     return () => { vigente = false }
   }, [])
-  const ciudades = [...new Set([...ubicaciones.map(u => u.city), filtros.ciudad].filter(Boolean))].sort((a,b) => a.localeCompare(b, 'es'))
-  const zonas = [...new Set([...ubicaciones.filter(u => !filtros.ciudad || u.city === filtros.ciudad).map(u => u.zone), filtros.zona].filter(Boolean))].sort((a,b) => a.localeCompare(b, 'es'))
+  const estados = opcionesUbicacion([...estadosMexico, ...ubicaciones.map(u => nombreCanonico(u.state ?? '', aliasEstados)), filtros.estado])
+  const ubicacionesEstado = ubicaciones.filter(u => coincideEstado(u, filtros.estado))
+  const ciudades = opcionesUbicacion([
+    ...(!filtros.estado || filtros.estado === 'Nuevo León' ? ciudadesNuevoLeon : []),
+    ...ubicacionesEstado.map(u => nombreCanonico(u.city ?? '', aliasCiudades)), filtros.ciudad
+  ])
+  const zonas = opcionesUbicacion([...ubicacionesEstado.filter(u => coincideCiudad(u, filtros.ciudad)).map(u => u.zone), filtros.zona])
   function cambiar(campo: keyof Filtros, valor: string) {
     setFiltros(prev => {
       const next = { ...prev, [campo]: valor }
+      if (campo === 'estado') { next.ciudad = ''; next.zona = '' }
       if (campo === 'ciudad') next.zona = ''
       if (campo === 'clasificacion' && valor && tipoClase[next.tipo] !== valor) next.tipo = ''
       if (campo === 'operacion' && valor === 'rent') { next.condicion = ''; next.entrega = '' }
@@ -209,7 +266,18 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
         .in('status', ['available', 'reserved'])
 
       if (esDestacadas) consulta = consulta.eq('featured', true)
-      if (f.ciudad.trim()) consulta = consulta.eq('city', f.ciudad)
+      if (f.estado.trim()) consulta = consulta.in('state', variantesDe(f.estado, aliasEstados))
+      if (f.ciudad.trim()) {
+        const nombre = nombreCanonico(f.ciudad, aliasCiudades)
+        const valores = variantesDe(nombre, aliasCiudades)
+        if (zonasComerciales.includes(nombre)) {
+          // Solo nombres de la lista fija: no interpolar entradas libres en .or().
+          const lista = valores.map(v => `"${v}"`).join(',')
+          consulta = consulta.or(`city.in.(${lista}),zone.in.(${lista}),neighborhood.in.(${lista})`)
+        } else {
+          consulta = consulta.in('city', valores)
+        }
+      }
       if (f.zona.trim()) consulta = consulta.eq('zone', f.zona)
       if (f.operacion) consulta = consulta.eq('operation', f.operacion)
       if (f.tipo) consulta = consulta.eq('type', f.tipo)
@@ -381,7 +449,8 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
             <button type="button" className="dci-public-text-button" onClick={limpiar} disabled={loading}>Limpiar filtros</button>
           </div>
           <div className="dci-public-fields">
-            <div><label htmlFor="buscar-ciudad">Ciudad</label><select id="buscar-ciudad" value={filtros.ciudad} onChange={e => cambiar('ciudad', e.target.value)}><option value="">Todas las ciudades</option>{ciudades.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
+            <div><label htmlFor="buscar-estado">Estado</label><select id="buscar-estado" value={filtros.estado} onChange={e => cambiar('estado', e.target.value)}><option value="">Todos los estados</option>{estados.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
+            <div><label htmlFor="buscar-ciudad">Ciudad o zona</label><select id="buscar-ciudad" value={filtros.ciudad} onChange={e => cambiar('ciudad', e.target.value)}><option value="">Todas las ciudades y zonas</option>{ciudades.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
             <div><label htmlFor="buscar-zona">Zona o colonia</label><select id="buscar-zona" value={filtros.zona} onChange={e => cambiar('zona', e.target.value)}><option value="">Todas las zonas</option>{zonas.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
             <div><label htmlFor="buscar-operacion">Operación</label><select id="buscar-operacion" value={filtros.operacion} onChange={e => cambiar('operacion', e.target.value)}><option value="">Venta y renta</option><option value="sale">Venta</option><option value="rent">Renta</option></select></div>
             <div><label htmlFor="buscar-tipo">Tipo de inmueble</label><select id="buscar-tipo" value={filtros.tipo} onChange={e => cambiar('tipo', e.target.value)}><option value="">Todos los tipos</option>{Object.entries(tipos).filter(([valor]) => (tiposActivos.includes(valor) || filtros.tipo === valor) && (!filtros.clasificacion || tipoClase[valor] === filtros.clasificacion)).map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}</select></div>
@@ -396,8 +465,8 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
             </button>
           </div>
           <div className="dci-search-sort"><label htmlFor="buscar-orden">Ordenar por</label><select id="buscar-orden" value={filtros.orden} onChange={e => cambiar('orden', e.target.value)}><option value="recientes">Más recientes</option><option value="menor">Menor precio</option><option value="mayor">Mayor precio</option></select></div>
-                     {ubicacionesCarga && <p className="dci-location-status" role="status">Cargando ciudades y zonas...</p>}
-           {ubicacionesError && <p className="dci-location-status" role="status">No se pudieron cargar las ubicaciones. Puedes buscar con los demás filtros.</p>}
+                     {ubicacionesCarga && <p className="dci-location-status" role="status">Cargando ubicaciones del inventario...</p>}
+           {ubicacionesError && <p className="dci-location-status" role="status">No se pudieron cargar las ubicaciones del inventario. Puedes utilizar las opciones predefinidas.</p>}
 {!esCatalogo && msg && <p className="dci-public-notice dci-home-error" role="alert">{msg}</p>}
         </form>
         </div>
