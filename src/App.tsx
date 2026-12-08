@@ -1,4 +1,4 @@
-import { tipos, tiposActivos, clasificaciones, tipoClase, aplicaCampo } from './lib/tiposPropiedad'
+import { tipos, tiposActivos, clasificaciones, aplicaCampo } from './lib/tiposPropiedad'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import Login from './components/Login'
 import ResetPassword from './components/ResetPassword'
@@ -185,6 +185,90 @@ function errorPrecios(f: Filtros): string {
   return ''
 }
 
+type OpcionFiltro = { value: string; label: string }
+const opcionesTexto = (valores: string[]): OpcionFiltro[] => valores.map(v => ({value: v, label: v}))
+const normalizarBusqueda = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+
+// Menú propio: evita la altura incontrolable del select nativo del navegador.
+function SelectorCorto({ id, etiqueta, valor, opciones, cambiar }: {
+  id: string; etiqueta: string; valor: string; opciones: OpcionFiltro[]; cambiar: (v: string) => void
+}) {
+  const [abierto, setAbierto] = useState(false)
+  const [busqueda, setBusqueda] = useState('')
+  const [arriba, setArriba] = useState(false)
+  const raiz = useRef<HTMLDivElement>(null)
+  const boton = useRef<HTMLButtonElement>(null)
+  const buscar = useRef<HTMLInputElement>(null)
+  const lista = useRef<HTMLDivElement>(null)
+  const conBusqueda = opciones.length > 7
+  const visibles = opciones.filter(o => !busqueda || normalizarBusqueda(o.label).includes(normalizarBusqueda(busqueda)))
+  useEffect(() => {
+    if (!abierto) return
+    if (conBusqueda) buscar.current?.focus()
+    else lista.current?.querySelector<HTMLButtonElement>('button')?.focus()
+    function fuera(e: PointerEvent) { if (!raiz.current?.contains(e.target as Node)) setAbierto(false) }
+    document.addEventListener('pointerdown', fuera)
+    return () => document.removeEventListener('pointerdown', fuera)
+  }, [abierto, conBusqueda])
+  function abrir() {
+    if (abierto) { setAbierto(false); return }
+    const rect = boton.current?.getBoundingClientRect()
+    setArriba(Boolean(rect && window.innerHeight - rect.bottom < 265 && rect.top > 265))
+    setBusqueda(''); setAbierto(true)
+  }
+  return <div className="dci-short-select" ref={raiz}
+    onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setAbierto(false) }}
+    onKeyDown={e => {
+      if (e.key === 'Escape' && abierto) { e.preventDefault(); setAbierto(false); boton.current?.focus() }
+      if (abierto && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        const botones = Array.from(lista.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+        if (!botones.length) return
+        e.preventDefault()
+        const i = botones.indexOf(document.activeElement as HTMLButtonElement)
+        botones[i < 0 ? (e.key === 'ArrowDown' ? 0 : botones.length - 1) : (i + (e.key === 'ArrowDown' ? 1 : -1) + botones.length) % botones.length]?.focus()
+      }
+    }}>
+    <label htmlFor={id}>{etiqueta}</label>
+    <button id={id} ref={boton} className="dci-short-trigger" type="button" aria-expanded={abierto} aria-controls={`${id}-opciones`} onClick={abrir}>
+      <span>{opciones.find(o => o.value === valor)?.label ?? (valor || opciones[0]?.label)}</span><span aria-hidden="true" className="dci-short-chevron" />
+    </button>
+    {abierto && <div id={`${id}-opciones`} className={`dci-short-menu${arriba ? ' dci-short-up' : ''}`}>
+      {conBusqueda && <input ref={buscar} value={busqueda} onChange={e => setBusqueda(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} aria-label={`Buscar ${etiqueta.toLowerCase()}`} placeholder="Buscar..." autoComplete="off" />}
+      <div ref={lista} className="dci-short-options" role="group" aria-label={etiqueta}>
+        {visibles.map(o => <button key={o.value} type="button" aria-pressed={o.value === valor} onClick={() => { cambiar(o.value); setAbierto(false); boton.current?.focus() }}>{o.label}{o.value === valor && <span aria-hidden="true">✓</span>}</button>)}
+        {!visibles.length && <p role="status">Sin coincidencias</p>}
+      </div>
+    </div>}
+  </div>
+}
+
+// Escala por tramos: permite ajustar rentas y ventas sin perder precisión a precios bajos.
+function escalaPrecios(operacion: string, min: string, max: string) {
+  const valores = [0]
+  const tramo = (hasta: number, paso: number) => { for (let v = valores[valores.length - 1] + paso; v <= hasta; v += paso) valores.push(v) }
+  tramo(100000, 1000); tramo(250000, 5000); tramo(1000000, 25000)
+  if (operacion !== 'rent') { tramo(10000000, 100000); tramo(50000000, 500000); tramo(100000000, 1000000) }
+  // Conservar rangos exactos de enlaces previos, aunque estén fuera de la escala usual.
+  for (const v of [min, max]) if (v && Number.isFinite(Number(v)) && Number(v) >= 0) valores.push(Number(v))
+  return [...new Set(valores)].sort((a,b) => a-b)
+}
+const precioCorto = (v: number) => v.toLocaleString('es-MX', {style:'currency',currency:'MXN', maximumFractionDigits: 2, minimumFractionDigits: 0})
+function RangoPrecio({ operacion, min, max, cambiar }: { operacion: string; min: string; max: string; cambiar: (min: string, max: string) => void }) {
+  const valores = escalaPrecios(operacion, min, max)
+  const ultimo = valores.length // último punto = sin máximo
+  const a = Math.max(0, valores.indexOf(Number(min || 0)))
+  const b = max ? Math.max(1, valores.indexOf(Number(max))) : ultimo
+  const bajo = Math.min(a, b), alto = Math.max(a, b)
+  return <div className="dci-price-range">
+    <div className="dci-price-heading"><label>Rango de precios (MXN)</label><output>{min ? precioCorto(Number(min)) : '$0'} – {max ? precioCorto(Number(max)) : 'Sin máximo'}</output></div>
+    <div className="dci-price-track">
+      <div className="dci-price-line" aria-hidden="true"><span style={{left: `${bajo/ultimo*100}%`, right: `${100-alto/ultimo*100}%`}} /></div>
+      <input className="dci-range-min" type="range" min={0} max={ultimo} step={1} value={bajo} aria-label="Precio mínimo" aria-valuetext={min ? precioCorto(Number(min)) : 'Sin mínimo'} onChange={e => { const i = Math.min(Number(e.target.value), alto, ultimo-1); cambiar(i === 0 ? '' : String(valores[i]), max) }} />
+      <input className="dci-range-max" type="range" min={0} max={ultimo} step={1} value={alto} aria-label="Precio máximo" aria-valuetext={max ? precioCorto(Number(max)) : 'Sin máximo'} onChange={e => { const i = Math.max(Number(e.target.value), bajo, 1); cambiar(min, i === ultimo ? '' : String(valores[i])) }} />
+    </div>
+  </div>
+}
+
 function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; esDestacadas?: boolean }) {
   const [casas, setCasas] = useState<Casa[]>([])
   const destacadas = esDestacadas ? casas.slice(0, 6) : []
@@ -225,14 +309,19 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
   const ciudades = opcionesUbicacion([
     ...(!filtros.estado || filtros.estado === 'Nuevo León' ? ciudadesNuevoLeon : []),
     ...ubicacionesEstado.map(u => nombreCanonico(u.city ?? '', aliasCiudades)), filtros.ciudad
-  ])
-  const zonas = opcionesUbicacion([...ubicacionesEstado.filter(u => coincideCiudad(u, filtros.ciudad)).map(u => u.zone), filtros.zona])
+  ]).filter(v => !zonasComerciales.includes(v) || v === filtros.ciudad)
+  const zonas = opcionesUbicacion([
+    ...(!filtros.estado || filtros.estado === 'Nuevo León' ? zonasComerciales : []),
+    ...ubicacionesEstado.filter(u => coincideCiudad(u, filtros.ciudad)).flatMap(u => [u.zone, u.neighborhood]),
+    filtros.zona
+  ]).map(v => nombreCanonico(v, aliasCiudades)).filter((v, i, a) => a.indexOf(v) === i)
   function cambiar(campo: keyof Filtros, valor: string) {
     setFiltros(prev => {
       const next = { ...prev, [campo]: valor }
       if (campo === 'estado') { next.ciudad = ''; next.zona = '' }
       if (campo === 'ciudad') next.zona = ''
-      if (campo === 'clasificacion' && valor && tipoClase[next.tipo] !== valor) next.tipo = ''
+      if (campo === 'tipo') next.clasificacion = ''
+      if (campo === 'operacion' && valor !== prev.operacion) { next.precioMin = ''; next.precioMax = '' }
       if (campo === 'operacion' && valor === 'rent') { next.condicion = ''; next.entrega = '' }
       if (campo === 'condicion' && valor !== 'new') next.entrega = ''
       if (campo === 'entrega' && valor) next.condicion = 'new'
@@ -278,7 +367,14 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
           consulta = consulta.in('city', valores)
         }
       }
-      if (f.zona.trim()) consulta = consulta.eq('zone', f.zona)
+      if (f.zona.trim()) {
+        const nombre = nombreCanonico(f.zona, aliasCiudades)
+        const valores = variantesDe(nombre, aliasCiudades)
+        const lista = valores.map(v => '"' + v.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"').join(',')
+        const condicionesZona = [`zone.in.(${lista})`, `neighborhood.in.(${lista})`]
+        if (zonasComerciales.includes(nombre) && !f.ciudad) condicionesZona.push(`city.in.(${lista})`)
+        consulta = consulta.or(condicionesZona.join(','))
+      }
       if (f.operacion) consulta = consulta.eq('operation', f.operacion)
       if (f.tipo) consulta = consulta.eq('type', f.tipo)
       if (f.clasificacion) consulta = consulta.eq('classification', f.clasificacion)
@@ -449,21 +545,20 @@ function Catalogo({ esCatalogo, esDestacadas = false }: { esCatalogo: boolean; e
             <button type="button" className="dci-public-text-button" onClick={limpiar} disabled={loading}>Limpiar filtros</button>
           </div>
           <div className="dci-public-fields">
-            <div><label htmlFor="buscar-estado">Estado</label><select id="buscar-estado" value={filtros.estado} onChange={e => cambiar('estado', e.target.value)}><option value="">Todos los estados</option>{estados.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
-            <div><label htmlFor="buscar-ciudad">Ciudad o zona</label><select id="buscar-ciudad" value={filtros.ciudad} onChange={e => cambiar('ciudad', e.target.value)}><option value="">Todas las ciudades y zonas</option>{ciudades.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
-            <div><label htmlFor="buscar-zona">Zona o colonia</label><select id="buscar-zona" value={filtros.zona} onChange={e => cambiar('zona', e.target.value)}><option value="">Todas las zonas</option>{zonas.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
-            <div><label htmlFor="buscar-operacion">Operación</label><select id="buscar-operacion" value={filtros.operacion} onChange={e => cambiar('operacion', e.target.value)}><option value="">Venta y renta</option><option value="sale">Venta</option><option value="rent">Renta</option></select></div>
-            <div><label htmlFor="buscar-tipo">Tipo de inmueble</label><select id="buscar-tipo" value={filtros.tipo} onChange={e => cambiar('tipo', e.target.value)}><option value="">Todos los tipos</option>{Object.entries(tipos).filter(([valor]) => (tiposActivos.includes(valor) || filtros.tipo === valor) && (!filtros.clasificacion || tipoClase[valor] === filtros.clasificacion)).map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}</select></div>
-            <div><label htmlFor="buscar-clase">Clasificación</label><select id="buscar-clase" value={filtros.clasificacion} onChange={e => cambiar('clasificacion', e.target.value)}><option value="">Todas</option>{Object.entries(clasificaciones).map(([v,n]) => <option key={v} value={v}>{n}</option>)}</select></div>
-            {filtros.operacion !== 'rent' && <div><label htmlFor="buscar-condicion">Condición</label><select id="buscar-condicion" value={filtros.condicion} onChange={e => cambiar('condicion', e.target.value)}><option value="">Nueva y usada</option>{Object.entries(condiciones).map(([v,n]) => <option key={v} value={v}>{n}</option>)}</select></div>}
-            {filtros.operacion !== 'rent' && filtros.condicion !== 'used' && <div><label htmlFor="buscar-entrega">Etapa del proyecto</label><select id="buscar-entrega" value={filtros.entrega} onChange={e => cambiar('entrega', e.target.value)}><option value="">Todas</option>{Object.entries(entregas).map(([v,n]) => <option key={v} value={v}>{n}</option>)}</select></div>}
-            <div><label htmlFor="precio-min">Precio min. (MXN)</label><input id="precio-min" type="number" min="0" value={filtros.precioMin} onChange={e => cambiar('precioMin', e.target.value)} placeholder="Sin mínimo" /></div>
-            <div><label htmlFor="precio-max">Precio max. (MXN)</label><input id="precio-max" type="number" min="1" value={filtros.precioMax} onChange={e => cambiar('precioMax', e.target.value)} placeholder="Sin máximo" /></div>
+            <SelectorCorto id="buscar-estado" etiqueta="Estado" valor={filtros.estado} cambiar={v => cambiar('estado',v)} opciones={[{value:'',label:'Todos los estados'}, ...opcionesTexto(estados)]} />
+            <SelectorCorto id="buscar-ciudad" etiqueta="Ciudad" valor={filtros.ciudad} cambiar={v => cambiar('ciudad',v)} opciones={[{value:'',label:'Todas las ciudades'}, ...opcionesTexto(ciudades)]} />
+            <SelectorCorto id="buscar-zona" etiqueta="Zona o colonia" valor={filtros.zona} cambiar={v => cambiar('zona',v)} opciones={[{value:'',label:'Todas las zonas'}, ...opcionesTexto(zonas)]} />
+            <SelectorCorto id="buscar-operacion" etiqueta="Operación" valor={filtros.operacion} cambiar={v => cambiar('operacion',v)} opciones={[{value:'',label:'Venta y renta'},{value:'sale',label:'Venta'},{value:'rent',label:'Renta'}]} />
+            <SelectorCorto id="buscar-tipo" etiqueta="Tipo de inmueble" valor={filtros.tipo} cambiar={v => cambiar('tipo',v)} opciones={[{value:'',label:'Todos los tipos'}, ...Object.entries(tipos).filter(([v]) => tiposActivos.includes(v) || filtros.tipo === v).map(([value,label]) => ({value,label}))]} />
+            {filtros.operacion !== 'rent' && <SelectorCorto id="buscar-condicion" etiqueta="Condición" valor={filtros.condicion} cambiar={v => cambiar('condicion',v)} opciones={[{value:'',label:'Nueva y usada'}, ...Object.entries(condiciones).map(([value,label]) => ({value,label}))]} />}
+            {filtros.operacion !== 'rent' && filtros.condicion !== 'used' && <SelectorCorto id="buscar-entrega" etiqueta="Etapa del proyecto" valor={filtros.entrega} cambiar={v => cambiar('entrega',v)} opciones={[{value:'',label:'Todas'}, ...Object.entries(entregas).map(([value,label]) => ({value,label}))]} />}
+            <RangoPrecio operacion={filtros.operacion} min={filtros.precioMin} max={filtros.precioMax} cambiar={(precioMin,precioMax) => setFiltros(prev => ({...prev,precioMin,precioMax}))} />
             <button className="dci-public-button dci-search-button" type="submit" disabled={loading}>
               <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
               {loading ? 'Buscando…' : 'Buscar propiedades'}
             </button>
           </div>
+          {filtros.clasificacion && <div className="dci-class-active"><button type="button" onClick={() => cambiar('clasificacion','')}>{clasificaciones[filtros.clasificacion]} ×</button></div>}
           <div className="dci-search-sort"><label htmlFor="buscar-orden">Ordenar por</label><select id="buscar-orden" value={filtros.orden} onChange={e => cambiar('orden', e.target.value)}><option value="recientes">Más recientes</option><option value="menor">Menor precio</option><option value="mayor">Mayor precio</option></select></div>
                      {ubicacionesCarga && <p className="dci-location-status" role="status">Cargando ubicaciones del inventario...</p>}
            {ubicacionesError && <p className="dci-location-status" role="status">No se pudieron cargar las ubicaciones del inventario. Puedes utilizar las opciones predefinidas.</p>}
