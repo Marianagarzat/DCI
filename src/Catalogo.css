@@ -690,3 +690,47 @@ html:has(.dci-catalogo) { scroll-behavior: smooth; }
 .dci-property-page label { color: #333; }
 @media(max-width:600px) { .dci-property-page .dci-gallery-thumbs button { flex-basis: 64px; height: 64px; } }
 .dci-catalogo :is(.dci-public-body,.dci-property-content) .dci-public-price { color: #171717; }
+
+
+/* Ajustes finales del encabezado y buscador público. */
+.dci-catalogo .dci-public-nav .dci-nav-contact,
+.dci-catalogo .dci-public-hero-link {
+  border-radius: 999px !important;
+}
+.dci-catalogo .dci-public-hero-link span {
+  border-radius: 50% !important;
+}
+
+/* Buscador centrado: el fondo es translúcido, no los controles. */
+.dci-catalogo .dci-public-cover > .dci-search-wrap {
+  width: min(1480px, calc(100% - 64px));
+  max-width: 100%;
+  margin: 0 auto 28px;
+}
+.dci-catalogo .dci-cover-inicio::after {
+  background: linear-gradient(180deg, #0005 0%, #0005 42%, #0004 57%, #0006 100%);
+}
+.dci-catalogo .dci-public-cover .dci-public-filter {
+  background: rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 0;
+}
+.dci-catalogo .dci-public-cover .dci-public-filter h2 {
+  color: #f5f5f5;
+}
+.dci-catalogo .dci-public-cover .dci-search-button {
+  background: #3b3b3b !important;
+  border-color: #aaa !important;
+  color: #fff !important;
+}
+.dci-catalogo .dci-public-cover .dci-search-button:hover:not(:disabled) {
+  background: #505050 !important;
+}
+@media (max-width: 560px) {
+  .dci-catalogo .dci-public-cover > .dci-search-wrap {
+    width: calc(100% - 28px);
+    margin-bottom: 18px;
+  }
+}
