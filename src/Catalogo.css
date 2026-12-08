@@ -634,3 +634,59 @@ html:has(.dci-catalogo) { scroll-behavior: smooth; }
 .dci-property-page .dci-public-spec-group dl > div { font-size: 14px; padding: 8px 0; }
 .dci-property-page .dci-public-spec-group { padding: 14px; }
 @media(max-width:600px) { .dci-property-page .dci-gallery-thumbs button { flex-basis: 80px; height: 60px; } }
+
+/* DCI: identidad monocromática del sitio público. */
+.dci-catalogo { --dci-blue: #171717; --dci-muted: #595959; }
+.dci-catalogo, .dci-catalogo * { box-shadow: none !important; text-shadow: none !important; }
+.dci-catalogo:has(.dci-cover-catalogo), .dci-catalogo.dci-property-page { background: #fff; color: #171717; }
+.dci-catalogo :is(.dci-public-body,.dci-property-content) :is(h1,h2,h3,strong,.dci-public-price,.dci-public-type,.dci-public-kicker) { color: #171717; }
+.dci-catalogo :is(.dci-public-body,.dci-property-content) :is(p,dt,.dci-public-facts,.dci-public-location,.dci-commercial-data,.dci-public-old-price,.dci-public-price small,.dci-property-facts span,.dci-property-price > span) { color: #595959; }
+.dci-catalogo :is(.dci-public-card,.dci-property-panel,.dci-property-gallery,.dci-public-agent,.dci-public-contact,.dci-public-map,.dci-featured-shortcut,.dci-public-notice,.dci-property-facts > div,.dci-public-spec-group,.dci-public-footer > .dci-footer-grid) { border-radius: 0 !important; border-color: #ddd; }
+.dci-catalogo :is(button,input,select,textarea,.dci-public-button,.dci-company-wa,.dci-public-map-link,.dci-public-whatsapp,.dci-nav-contact,.dci-public-hero-link,.dci-public-hero-link span,.dci-card-operation,.dci-public-featured-tag,.dci-public-discount) { border-radius: 0 !important; }
+.dci-catalogo :is(.dci-public-button,.dci-public-contact button,.dci-company-wa,.dci-public-map-link,.dci-public-agent .dci-public-whatsapp,.dci-public-nav .dci-nav-contact,.dci-public-hero-link span,.dci-gallery-retry,.dci-public-carousel-controls button) { background: #171717 !important; color: #fff !important; border: 1px solid #171717 !important; }
+.dci-catalogo :is(.dci-public-button,.dci-public-contact button,.dci-company-wa,.dci-public-map-link,.dci-public-agent .dci-public-whatsapp,.dci-public-nav .dci-nav-contact,.dci-gallery-retry,.dci-public-carousel-controls button):hover:not(:disabled) { background: #333 !important; color: #fff !important; }
+.dci-catalogo :is(button,.dci-public-button):disabled { opacity: .55; cursor: not-allowed; }
+.dci-catalogo :is(button,a,input,select,textarea):focus-visible { outline: 2px solid #777; outline-offset: 3px; }
+.dci-catalogo .dci-card-operation { background: #171717; color: white; }
+.dci-catalogo :is(.dci-public-featured-tag,.dci-public-discount) { background: #f2f2f2; color: #171717; border: 1px solid #ddd; }
+.dci-catalogo .dci-public-savings { color: #171717; }
+.dci-catalogo :is(.dci-property-back,.dci-dropdown strong,.dci-dropdown-all,.dci-footer-grid .dci-footer-contact a,.dci-property-page .dci-public-notice a) { color: #171717 !important; }
+.dci-catalogo .dci-public-nav nav :is(a,button):hover { color: #555; }
+.dci-catalogo .dci-nav-active::after { background: #171717 !important; }
+.dci-catalogo .dci-public-hero-link:hover { color: #171717; }
+.dci-catalogo .dci-benefit svg { color: #fff; }
+.dci-catalogo .dci-public-footer { background: #171717; }
+.dci-catalogo .dci-footer-grid { color: #595959; }
+.dci-catalogo .dci-public-agent-avatar { background: #171717; color: #fff; }
+.dci-catalogo .dci-public-agent .dci-public-kicker { color: #171717; }
+/* Buscador: ancho completo, sin margen exterior ni borde de color. */
+.dci-catalogo .dci-public-cover > .dci-search-wrap { width: 100%; max-width: none; margin: 0; }
+.dci-catalogo .dci-public-cover { padding-bottom: 0; }
+.dci-catalogo .dci-public-cover .dci-public-filter { width: 100%; margin: 0; border: 0; border-radius: 0; background: #171717; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.dci-catalogo .dci-public-cover .dci-public-filter h2 { border: 0; padding-left: 0; color: #fff; }
+.dci-catalogo .dci-public-cover .dci-public-filter :is(input,select), .dci-catalogo .dci-public-cover .dci-public-filter select option { background: #fff; color: #171717; border-color: #ccc; color-scheme: light; }
+.dci-catalogo .dci-public-cover .dci-public-filter input::placeholder { color: #666; }
+.dci-catalogo .dci-public-cover .dci-public-filter .dci-public-text-button { color: #fff; }
+.dci-catalogo .dci-public-cover .dci-search-button { border-color: #fff !important; background: #000 !important; }
+/* Fotografías cuadradas en catálogo y miniaturas. */
+.dci-catalogo .dci-public-body .dci-public-photo { aspect-ratio: 1 / 1; background: #f2f2f2; color: #555; border-radius: 0; min-width: 0; }
+.dci-catalogo .dci-public-body .dci-public-photo img { width: 100% !important; height: 100% !important; aspect-ratio: 1 / 1 !important; object-fit: cover; object-position: center; }
+.dci-catalogo .dci-public-carousel-slide .dci-public-photo { align-self: center; }
+/* Ficha: fotografía grande sin franjas, conservando proporciones. */
+.dci-property-page .dci-gallery-stage { display: block; aspect-ratio: 16 / 10; background: #f2f2f2; }
+.dci-property-page .dci-gallery-image { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; object-position: center; background: #f2f2f2; }
+.dci-property-page .dci-gallery-empty { display: grid; place-items: center; height: 100%; color: #555; }
+.dci-property-page .dci-gallery-arrow { background: #171717; z-index: 1; }
+.dci-property-page .dci-gallery-thumbs button { flex-basis: 84px; height: 84px; }
+.dci-property-page .dci-gallery-thumbs button[aria-pressed='true'] { border-color: #171717; }
+.dci-property-page .dci-gallery-count { color: #595959; }
+/* Características: cada pareja ocupa la altura del cuadro más alto. */
+.dci-property-page .dci-public-spec-grid { align-items: stretch; grid-auto-rows: auto; }
+.dci-property-page .dci-public-spec-group { align-self: stretch; background: #f7f7f7; }
+.dci-property-page .dci-public-spec-group :is(h3,dd) { color: #171717; }
+.dci-property-page .dci-public-spec-group li::before { color: #171717; }
+.dci-property-page :is(.dci-property-facts > div,.dci-public-agent,.dci-public-contact) { background: #f7f7f7; }
+.dci-property-page :is(input,select,textarea) { background: #fff; color: #171717; border-color: #ccc; }
+.dci-property-page label { color: #333; }
+@media(max-width:600px) { .dci-property-page .dci-gallery-thumbs button { flex-basis: 64px; height: 64px; } }
+.dci-catalogo :is(.dci-public-body,.dci-property-content) .dci-public-price { color: #171717; }
